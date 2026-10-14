@@ -1,0 +1,272 @@
+import shutil
+from pathlib import Path
+from typing import List, Optional
+from datetime import date, datetime, timedelta
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from sqlalchemy.orm import Session
+from sqlalchemy import or_, extract
+
+from app.database import get_db
+from app.config import DOCUMENTS_DIR
+from app.models.employee import Employee
+from app.models.license import EmployeeLicense
+from app.models.document import EmployeeDocument
+from app.models.overtime import EmployeeOvertime
+from app.models.event import EmployeeEvent
+from app.models.user import User
+from app.schemas.employee import (
+    EmployeeCreate,
+    EmployeeUpdate,
+    EmployeeResponse,
+    EmployeeSummary,
+)
+from app.security import get_current_user, require_roles
+
+router = APIRouter(prefix="/api/employees", tags=["Empleados"])
+
+@router.get("", response_model=List[EmployeeResponse])
+def list_employees(
+    q: Optional[str] = Query(None, description="Buscar por legajo, DNI, nombre, puesto, base o sector"),
+    status: Optional[str] = Query(None, description="Filtrar por estado (Activo, Licencia, Inactivo)"),
+    department: Optional[str] = Query(None, description="Filtrar por departamento"),
+    base_operativa: Optional[str] = Query(None, description="Filtrar por base operativa"),
+    sector: Optional[str] = Query(None, description="Filtrar por sector"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(Employee)
+    
+    # Sector role-based restriction if applied
+    if current_user.role in ["choferes", "medicos", "enfermeros", "radioperadores"]:
+        # If user is in a sector, filter by default or let them query their sector
+        sector_map = {
+            "choferes": "Choferes",
+            "medicos": "Médicos",
+            "enfermeros": "Enfermeros",
+            "radioperadores": "Radioperadores"
+        }
+        user_sector = sector_map.get(current_user.role)
+        if user_sector and not sector:
+            query = query.filter(Employee.sector == user_sector)
+
+    if base_operativa:
+        query = query.filter(Employee.base_operativa == base_operativa)
+    if sector:
+        query = query.filter(Employee.sector == sector)
+    if status:
+        query = query.filter(Employee.status == status)
+    if department:
+        query = query.filter(Employee.department == department)
+    if q:
+        search_pattern = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Employee.legajo.ilike(search_pattern),
+                Employee.document_number.ilike(search_pattern),
+                Employee.first_name.ilike(search_pattern),
+                Employee.last_name.ilike(search_pattern),
+                Employee.job_title.ilike(search_pattern),
+                Employee.department.ilike(search_pattern),
+                Employee.base_operativa.ilike(search_pattern),
+                Employee.sector.ilike(search_pattern),
+            )
+        )
+    return query.order_by(Employee.last_name, Employee.first_name).all()
+
+@router.get("/stats")
+def get_employees_statistics(
+    base_operativa: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    today = date.today()
+    base_query = db.query(Employee)
+    if base_operativa:
+        base_query = base_query.filter(Employee.base_operativa == base_operativa)
+
+    total = base_query.count()
+    active = base_query.filter(Employee.status == "Activo").count()
+    on_leave = base_query.filter(Employee.status == "Licencia").count()
+    inactive = base_query.filter(Employee.status.in_(["Inactivo", "Baja"])).count()
+    
+    # Check licenses active today
+    active_licenses_query = db.query(EmployeeLicense).join(Employee).filter(
+        EmployeeLicense.start_date <= today,
+        EmployeeLicense.end_date >= today,
+        EmployeeLicense.status == "Aprobada"
+    )
+    if base_operativa:
+        active_licenses_query = active_licenses_query.filter(Employee.base_operativa == base_operativa)
+    active_licenses_today = active_licenses_query.count()
+
+    # Birthdays in current month
+    current_month = today.month
+    birthdays_query = base_query.filter(
+        Employee.status == "Activo",
+        extract("month", Employee.birth_date) == current_month
+    ).order_by(extract("day", Employee.birth_date))
+    birthdays_month = birthdays_query.all()
+    
+    # Group by sector
+    sectors_count = {}
+    for emp in base_query.filter(Employee.status == "Activo").all():
+        sec = emp.sector or "Otros"
+        sectors_count[sec] = sectors_count.get(sec, 0) + 1
+
+    # Group by base
+    bases_count = {}
+    for emp in db.query(Employee).filter(Employee.status == "Activo").all():
+        b = emp.base_operativa or "Sin Base"
+        bases_count[b] = bases_count.get(b, 0) + 1
+
+    # Expiring driver licenses or medical licenses in next 30 days
+    limit_date = today + timedelta(days=30)
+    expiring_licenses = base_query.filter(
+        Employee.status == "Activo",
+        Employee.professional_license_expiry.isnot(None),
+        Employee.professional_license_expiry <= limit_date
+    ).all()
+
+    return {
+        "total_employees": total,
+        "active_employees": active,
+        "on_leave_employees": on_leave,
+        "inactive_employees": inactive,
+        "active_licenses_today": active_licenses_today,
+        "sectors_count": sectors_count,
+        "bases_count": bases_count,
+        "expiring_professional_licenses": [
+            {
+                "id": emp.id,
+                "full_name": emp.full_name,
+                "sector": emp.sector,
+                "base_operativa": emp.base_operativa,
+                "license_number": emp.professional_license_number,
+                "expiry_date": emp.professional_license_expiry.isoformat() if emp.professional_license_expiry else None,
+                "is_expired": emp.professional_license_expiry < today if emp.professional_license_expiry else False,
+            }
+            for emp in expiring_licenses
+        ],
+        "birthdays_month": [
+            {
+                "id": b.id,
+                "full_name": b.full_name,
+                "legajo": b.legajo,
+                "department": b.department,
+                "sector": b.sector,
+                "base_operativa": b.base_operativa,
+                "birth_date": b.birth_date.isoformat() if b.birth_date else None,
+                "day": b.birth_date.day if b.birth_date else None,
+            }
+            for b in birthdays_month
+        ]
+    }
+
+@router.get("/{employee_id}", response_model=EmployeeResponse)
+def get_employee(
+    employee_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    return employee
+
+@router.post("", response_model=EmployeeResponse)
+def create_employee(
+    employee_in: EmployeeCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
+):
+    if db.query(Employee).filter(Employee.legajo == employee_in.legajo).first():
+        raise HTTPException(status_code=400, detail="El número de legajo ya está registrado")
+    
+    if db.query(Employee).filter(Employee.document_number == employee_in.document_number).first():
+        raise HTTPException(status_code=400, detail="El DNI/CUIT ya está registrado")
+
+    employee = Employee(**employee_in.model_dump())
+    db.add(employee)
+    db.commit()
+    db.refresh(employee)
+    
+    emp_folder = DOCUMENTS_DIR / str(employee.id)
+    emp_folder.mkdir(parents=True, exist_ok=True)
+
+    return employee
+
+@router.put("/{employee_id}", response_model=EmployeeResponse)
+def update_employee(
+    employee_id: int,
+    employee_in: EmployeeUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
+):
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Empleado no encontrado")
+
+    update_data = employee_in.model_dump(exclude_unset=True)
+    
+    if "legajo" in update_data and update_data["legajo"] != employee.legajo:
+        if db.query(Employee).filter(Employee.legajo == update_data["legajo"]).first():
+            raise HTTPException(status_code=400, detail="El legajo ya está en uso por otro empleado")
+    
+    if "document_number" in update_data and update_data["document_number"] != employee.document_number:
+        if db.query(Employee).filter(Employee.document_number == update_data["document_number"]).first():
+            raise HTTPException(status_code=400, detail="El DNI/CUIT ya está en uso por otro empleado")
+
+    for key, value in update_data.items():
+        setattr(employee, key, value)
+
+    db.commit()
+    db.refresh(employee)
+    return employee
+
+@router.delete("/{employee_id}")
+def delete_employee(
+    employee_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["admin"])),
+):
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Empleado no encontrado")
+
+    emp_folder = DOCUMENTS_DIR / str(employee.id)
+    if emp_folder.exists():
+        shutil.rmtree(emp_folder, ignore_errors=True)
+
+    db.delete(employee)
+    db.commit()
+    return {"message": "Empleado y todos sus registros asociados eliminados exitosamente"}
+
+@router.post("/{employee_id}/photo")
+def upload_employee_photo(
+    employee_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
+):
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Empleado no encontrado")
+
+    emp_folder = DOCUMENTS_DIR / str(employee.id)
+    emp_folder.mkdir(parents=True, exist_ok=True)
+
+    ext = Path(file.filename).suffix.lower()
+    if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
+        raise HTTPException(status_code=400, detail="Formato de imagen inválido. Solo se admiten JPG, PNG, WEBP.")
+
+    photo_filename = f"avatar_{employee.id}{ext}"
+    photo_file_path = emp_folder / photo_filename
+
+    with open(photo_file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    relative_url = f"/api/documents/view/{employee.id}/{photo_filename}"
+    employee.photo_path = relative_url
+    db.commit()
+
+    return {"photo_path": relative_url, "message": "Foto actualizada exitosamente"}
