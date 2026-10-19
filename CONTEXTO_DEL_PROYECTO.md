@@ -132,3 +132,13 @@ Diseño funcional confirmado por el usuario e implementado en la rama codex/gest
 - La migración conserva registros y relaciones; ante DNI inválidos o duplicados canónicos, se detiene para revisión sin fusionar datos.
 - Verificado con SQLite temporal y datos ficticios: 13 pruebas API/migración/exportaciones y un recorrido completo en Chrome. No equivale a validación integral de todos los módulos del prototipo.
 - La nómina real no se importó ni se subió. Persisten los pendientes de importación, permisos de otros módulos y cálculo de licencias.
+
+## Datos ficticios y estado laboral (pedido posterior al PR #1)
+
+El usuario confirmó que los agentes actualmente presentes en la aplicación son ficticios. Su limpieza queda pendiente para antes de incorporar la nómina real; no ejecutar un borrado en esta etapa ni volver a generar agentes de ejemplo después de limpiarlos. La preparación de esa limpieza deberá contemplar los registros de prueba asociados y evitar afectar datos reales futuros.
+
+Requiere un desplegable en la ficha de personal con dos opciones: ACTIVO en verde e INACTIVO en rojo. Representa si la persona continúa trabajando, incluido el personal temporal. Se debe conservar su historial al cambiar de estado. Las licencias son ausencias y no deben confundirse con inactividad laboral.
+
+Observaciones es texto libre opcional: ya está disponible en el formulario del PR #1 y se guarda en notes. Revisar su visibilidad en la ficha y comprobar persistencia al editar.
+
+Diseño acotado presentado para confirmar: dos estados laborales en formulario/ficha/listado, mantener consulta de inactivos e historial y excluir inactivos de la selección para nuevas novedades. La política de carga retrospectiva de novedades de un inactivo queda por precisar. No se implementó aún esta adaptación de estados.
