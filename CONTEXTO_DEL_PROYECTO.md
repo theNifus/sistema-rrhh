@@ -119,7 +119,7 @@ El DNI será la identificación funcional definitiva de cada agente, visible en 
 
 La inspección estática detectó que el prototipo destaca legajo sobre DNI en el listado y vincula eventos y extras mediante employees.id. Conservar esa clave técnica interna permite mantener las relaciones sin exponerla como identificación del agente. La nómina local usa id_importacion para rastrear la fila fuente; es trazabilidad de preparación, no identificación para la interfaz.
 
-Diseño funcional confirmado por el usuario e implementado en la rama codex/gestion-agentes-dni: DNI obligatorio y único normalizado sin puntos ni espacios, legajo secundario y opcional, nombre y DNI visibles al seleccionar agentes para eventos y extras. La base existente se migra conservando claves internas y una copia previa. Pendiente integrar esta rama e instalarla en la oficina.
+Diseño funcional confirmado por el usuario e implementado en la rama codex/gestion-agentes-dni: DNI obligatorio y único normalizado sin puntos ni espacios, legajo secundario y opcional, nombre y DNI visibles al seleccionar agentes para eventos y extras. La base existente se migra conservando claves internas y una copia previa. PR #1 integrado en main por indicación del usuario; instalación en oficina pendiente.
 
 
 ## Implementación local del 19/10/2026
@@ -151,3 +151,7 @@ Diseño confirmado por el usuario e implementado en el PR #1: dos estados labora
 - La ausencia por licencia se calcula a partir de licencias vigentes, separada de continuidad laboral. Los antiguos estados Licencia y Baja se migran a Activo e Inactivo respectivamente, con copia previa y sin borrar historial.
 - Las ausencias actuales y el contexto de ausencias para el asistente excluyen personal inactivo. El historial sigue consultable.
 - La limpieza de agentes ficticios sigue pendiente. Este cambio no borra datos ni incorpora la nómina real.
+
+## Integración vigente
+
+El 19/10/2026 el usuario solicitó integrar los cambios para verlos. El PR #1 quedó integrado en main. Los requisitos y funcionalidades implementadas en los apartados anteriores ya forman parte de la rama principal; las referencias a la rama codex/gestion-agentes-dni identifican su desarrollo histórico. La revisión visual se realiza localmente con agentes ficticios. La limpieza y la carga de nómina real siguen pendientes.
