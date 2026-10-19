@@ -1,6 +1,6 @@
-# 📋 Estado del Proyecto: Sistema de Gestión de RRHH Multi-Base
+# 📋 Estado del Proyecto: RRHH SIES VI — prioridad local
 
-> **Última actualización:** 14 de Octubre de 2026 - 11:00 hs  
+> **Última actualización:** 19 de octubre de 2026  
 > **Repositorio GitHub:** [theNifus/sistema-rrhh](https://github.com/theNifus/sistema-rrhh) *(Privado)*  
 > **Rama activa:** `main`  
 > **Regla operativa:** Este documento se actualiza obligatoriamente en cada cambio para garantizar la continuidad y portabilidad entre diferentes computadoras y oficinas.
@@ -9,47 +9,34 @@
 
 ## 📌 1. Visión General y Objetivo
 
-Sistema administrativo y operativo de Recursos Humanos diseñado para servicios de emergencias médicas, salud y traslados prehospitalarios con operación en **2 bases operativas** y múltiples sectores (*Choferes, Médicos, Enfermeros, Radioperadores, RRHH y Administración*).
+Adaptación del prototipo iniciado con Antigravity a la gestión real de personal de la oficina del usuario en SIES VI. **Prioridad vigente: funcionamiento local y reglas reales de la oficina, con dos perfiles iniciales: administrador y administrativo de RRHH.** La adaptación y conexión entre bases operativas y otras oficinas quedan **en pausa**.
+
+La referencia de alcance y reglas es [CONTEXTO_DEL_PROYECTO.md](CONTEXTO_DEL_PROYECTO.md). Ambos asistentes deben leerla antes de trabajar. Cada modificación debe registrarse en este estado; si cambia una regla de negocio, también debe actualizarse el contexto.
 
 * **Almacenamiento:** 100% local en base de datos SQLite con respaldo programable y automático a Google Drive.
 * **Inteligencia Artificial:** Asistente Google Gemini integrado para consultas y redacción de documentos formales.
-* **Acceso:** Inicialmente monousuario/oficina local; preparado para conexión en red local (`0.0.0.0:8000`) o túnel seguro para oficinas remotas.
+* **Acceso:** Uso local prioritario con administrador y administrativo de RRHH. El prototipo documenta capacidad de red; su validación y ampliación entre bases quedan en pausa.
 
 ---
 
 ## 🚦 2. Estado de Fases de Desarrollo
 
-```mermaid
-flowchart LR
-    Fase1["✅ FASE 1<br>Arquitectura Base & UI"] --> Fase2["🔄 FASE 2<br>Campos Extra & Carga Excel"]
-    Fase2 --> Fase3["⏳ FASE 3<br>Migración PC Principal"]
-    Fase3 --> Fase4["⏳ FASE 4<br>Multi-Oficina en Red"]
-```
+- **Prototipo base:** declarado completo en la documentación del 14/10/2026. Aún no ejecutado ni auditado por Codex.
+- **Prioridad activa: estabilización local y adaptación a la oficina.**
+  - [ ] Revisar arranque local, persistencia y funcionamiento de los módulos.
+  - [ ] Revisar permisos de administrador y administrativo de RRHH.
+  - [ ] Contrastar modelo de personal y licencias con el contexto confirmado.
+  - [ ] Validar tabla de anual por antigüedad y régimen antes de automatizarla.
+- **Preparación de datos:** 95 agentes normalizados en entregables locales de Codex. No importados en la app ni subidos al repositorio. Importador Excel y reportes siguen pendientes; su ejecución se ordenará después de revisar el funcionamiento local.
+- **Migración a PC definitiva:** pendiente, después de validar la aplicación local.
+- **Adaptación multi-base, acceso remoto y otras oficinas:** en pausa por indicación del usuario.
 
-* **✅ FASE 1: Arquitectura, Modelado y Prototipo Funcional (COMPLETADA)**
-  * Estructura FastAPI + SQLite + SPA Frontend (HTML5, Tailwind CSS, Vanilla JS).
-  * Soporte de Sectores y Bases Operativas.
-  * Legajo digital 360°, licencias, horas extras y eventos/EPP.
-  * Scripts de portabilidad y repositorio GitHub privado inicializado.
-
-* **🔄 FASE 2: Adaptación de Datos y Carga Masiva (EN CURSO)**
-  * [ ] Definición de campos adicionales requeridos por la institución.
-  * [ ] Módulo de **Importación Masiva desde Excel** para cargar la nómina existente.
-  * [ ] Ajuste fino de reportes exportables a Excel.
-
-* **⏳ FASE 3: Migración a la PC Principal de la Oficina (PENDIENTE)**
-  * [ ] Descarga o clonado del repositorio en la PC central de RRHH.
-  * [ ] Ejecución de `instalar_en_otra_pc.bat`.
-  * [ ] Configuración de la carpeta de Google Drive correspondiente a la cuenta de esa PC.
-  * [ ] Carga de la API Key de Gemini en los ajustes de esa PC.
-
-* **⏳ FASE 4: Acceso Remoto de Sectores y Oficinas (FUTURO)**
-  * [ ] Habilitación de acceso desde puestos de choferes, médicos y despacho vía IP de red local (`http://<IP-PC-PRINCIPAL>:8000`).
-  * [ ] Conexión segura entre las dos bases operativas.
 
 ---
 
 ## 🛠️ 3. Módulos Implementados y Estado Técnico
+
+**Inventario heredado del 14/10/2026:** las marcas de operativo de la tabla son declaraciones previas. No constituyen pruebas realizadas por Codex ni acreditan adaptación a las reglas de esta oficina.
 
 | Módulo | Estado | Descripción técnica |
 | :--- | :---: | :--- |
@@ -66,7 +53,7 @@ flowchart LR
 
 ## 👥 4. Usuarios y Credenciales del Sistema
 
-Todos los usuarios de prueba ya están precargados en la base de datos:
+La documentación inicial declara estos usuarios de prueba precargados. Su existencia y permisos efectivos están pendientes de verificar. El alcance inicial acordado es administrador y administrativo de RRHH; los demás perfiles no amplían ese alcance.
 
 | Usuario | Contraseña | Rol / Sector Asignado | Base |
 | :--- | :--- | :--- | :--- |
@@ -103,6 +90,20 @@ Cuando abras este repositorio en otra computadora:
 
 ## 📝 6. Próximas Tareas Inmediatas
 
-1. Recibir las columnas del archivo Excel actual para programar el importador automático.
-2. Identificar si hacen falta campos adicionales en la ficha del empleado (ej. grupo sanguíneo, talles de ropa, seguro/ART, etc.).
-3. Generar el nuevo commit y sincronizar con GitHub.
+1. Revisar código y funcionamiento local antes de modificar reglas o importar datos.
+2. Revisar el modelo de personal, los permisos de los dos perfiles y el cálculo actual de licencias.
+3. Resolver los pendientes del contexto, especialmente tabla de anual por antigüedad y conversión a semanas.
+4. Registrar cada cambio, su validación y pendientes en este archivo.
+
+## 7. Registro de continuidad
+
+### 19/10/2026 — Codex — actualización documental
+
+- Creado CONTEXTO_DEL_PROYECTO.md con alcance, perfiles, necesidades, condiciones laborales y reglas confirmadas por el usuario.
+- Priorizado el funcionamiento local. Adaptación y conexión entre bases en pausa.
+- Documentadas anual 2026 para disfrute en 2027, apertura sin saldos anteriores, cómputo por semanas y requisito de agotar anual antes de STRESS.
+- Documentados planta permanente, becados, IRAB (enfermedad sí, anual y STRESS no) y Art. 48 (pago por guardia, sin licencias).
+- Registrada preparación local de 95 agentes y faltantes de antigüedad/régimen. Los datos personales no se subieron.
+- Diferenciado el inventario heredado de las funciones verificadas. No se cambió ni ejecutó código de la aplicación.
+- Validación de este cambio: lectura del estado previo y README, cotejo con aclaraciones del usuario y comprobación de los documentos guardados en GitHub.
+- Próximo paso: inspección del código y validación local.
