@@ -110,3 +110,13 @@ Se requiere registrar el vencimiento de la licencia de conducir de choferes. La 
 La tabla employees exige legajo, apellido y nombre separados, puesto y departamento. La nómina normalizada conserva nombre completo y tres legajos ausentes; no está lista para importarse directamente al modelo actual. No inventar legajos ni separar nombres ambiguos automáticamente. Faltan campos específicos de condición laboral, régimen y antigüedad reconocida. Las fechas de conducir no están en el Excel: deben completarse manualmente, conservando el valor ausente mientras tanto.
 
 Diseño por confirmar: adaptar los campos comunes del legajo, aprovechar el vencimiento existente con etiquetas claras para choferes y mantener los registros incompletos identificados para revisión. La importación deberá mostrar lo que puede cargarse y lo que queda pendiente, sin descartar agentes silenciosamente. Aún no se implementaron cambios funcionales.
+
+## Identificación y flujo de personal
+
+El usuario requiere dos accesos claros: alta de nuevos agentes y consulta/búsqueda con apertura de su ficha. Al cargar un evento o una extra debe seleccionarse al agente y conservarse la vinculación en su historial.
+
+El DNI será la identificación funcional definitiva de cada agente, visible en fichas, listados y selección para novedades. Deben eliminarse las identificaciones provisorias de la interfaz y no generarse legajos ficticios. El legajo es un dato modificable y no debe usarse como identidad estable.
+
+La inspección estática detectó que el prototipo destaca legajo sobre DNI en el listado y vincula eventos y extras mediante employees.id. Conservar esa clave técnica interna permite mantener las relaciones sin exponerla como identificación del agente. La nómina local usa id_importacion para rastrear la fila fuente; es trazabilidad de preparación, no identificación para la interfaz.
+
+Diseño funcional pendiente de implementación: DNI obligatorio y único, legajo secundario y opcional, nombre y DNI visibles al seleccionar agentes para eventos y extras. No se modificó aún el esquema ni la interfaz para aplicar esta decisión.
