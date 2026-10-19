@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, get_db
 from app.models import employee, event as event_model, overtime, license, document, user
-from app.routers import employees, events, reports, overtime as overtime_routes
+from app.routers import employees, events, reports, licenses, overtime as overtime_routes
 from app.security import get_current_user
 
 
@@ -21,7 +21,7 @@ def api(tmp_path, monkeypatch):
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     app = FastAPI()
-    for router in (employees.router, events.router, overtime_routes.router, reports.router):
+    for router in (employees.router, events.router, overtime_routes.router, reports.router, licenses.router):
         app.include_router(router)
     current = SimpleNamespace(role='rrhh', full_name='RRHH de prueba')
     def db_session():

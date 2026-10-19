@@ -33,3 +33,9 @@ El arranque y `python -m app.migrate_db` ejecutan la migración de identidad. Se
 Si se detectan DNI inválidos o duplicados al quitar puntos/espacios, la migración se detiene sin fusionar agentes. Revisar esos registros antes de reintentar. Las carpetas de documentos continúan usando ids técnicos internos.
 
 No se importan automáticamente los 95 agentes del Excel. Sigue pendiente cotejar nombres completos y datos faltantes, además de la tabla de licencia anual y su cálculo.
+
+## Estado laboral
+
+La suite también verifica que INACTIVO conserve observaciones e historial y rechace nuevas extras/eventos/licencias. Las licencias vigentes no cambian la condición ACTIVO del agente. La migración adapta Licencia y Baja a los dos estados laborales sin borrar datos.
+
+El recorrido de navegador comprueba los colores verde/rojo, cambio de estado desde la ficha y que los inactivos no estén en el selector de nuevas extras. La limpieza de datos ficticios no se ejecuta como parte de este cambio.

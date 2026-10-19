@@ -207,7 +207,7 @@ def init_database():
                     work_schedule="Guardia 12x36 hs",
                     salary=1250000.0,
                     health_insurance="OSDE",
-                    status="Licencia",
+                    status="Activo",
                     notes="Licencia por examen universitario.",
                 ),
                 # Radioperador / Despachador de Emergencias (Base Central)

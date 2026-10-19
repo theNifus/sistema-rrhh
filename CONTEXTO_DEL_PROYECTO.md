@@ -141,4 +141,13 @@ Requiere un desplegable en la ficha de personal con dos opciones: ACTIVO en verd
 
 Observaciones es texto libre opcional: ya está disponible en el formulario del PR #1 y se guarda en notes. Revisar su visibilidad en la ficha y comprobar persistencia al editar.
 
-Diseño acotado presentado para confirmar: dos estados laborales en formulario/ficha/listado, mantener consulta de inactivos e historial y excluir inactivos de la selección para nuevas novedades. La política de carga retrospectiva de novedades de un inactivo queda por precisar. No se implementó aún esta adaptación de estados.
+Diseño confirmado por el usuario e implementado en el PR #1: dos estados laborales ACTIVO e INACTIVO en formulario/ficha/listado, consulta de inactivos e historial conservada y exclusión de inactivos de la selección para nuevas novedades. La API rechaza nuevas extras, guardias, eventos y licencias para inactivos. Cambiar estado no elimina sus datos ni sus observaciones. Las correcciones de registros históricos existentes conservan el comportamiento administrativo anterior; no habilitan altas nuevas.
+
+## Estado laboral implementado
+
+- Desplegable ACTIVO verde / INACTIVO rojo tanto en alta/edición como directamente en la ficha, según permisos existentes de edición.
+- Inactivo queda para consulta e historial y no habilita nuevas cargas operativas. Puede volver a activarse por un usuario autorizado.
+- Observaciones es un campo opcional de texto libre y se conserva al inactivar/reactivar.
+- La ausencia por licencia se calcula a partir de licencias vigentes, separada de continuidad laboral. Los antiguos estados Licencia y Baja se migran a Activo e Inactivo respectivamente, con copia previa y sin borrar historial.
+- Las ausencias actuales y el contexto de ausencias para el asistente excluyen personal inactivo. El historial sigue consultable.
+- La limpieza de agentes ficticios sigue pendiente. Este cambio no borra datos ni incorpora la nómina real.

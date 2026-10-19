@@ -62,6 +62,8 @@ def create_event(
     employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    if employee.status != "Activo":
+        raise HTTPException(status_code=400, detail="El agente está INACTIVO; no se pueden cargar nuevos eventos")
 
     try:
         event_date = datetime.strptime(date_str, "%Y-%m-%d").date()

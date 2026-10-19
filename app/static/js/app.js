@@ -401,7 +401,6 @@ function renderEmployeesTable(employees) {
     employees.forEach(emp => {
         const statusColors = {
             'Activo': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            'Licencia': 'bg-amber-50 text-amber-700 border-amber-200',
             'Inactivo': 'bg-rose-50 text-rose-700 border-rose-200',
         };
         const statusClass = statusColors[emp.status] || 'bg-slate-100 text-slate-700 border-slate-200';
@@ -448,7 +447,7 @@ function renderEmployeesTable(employees) {
                 </td>
                 <td class="py-3 px-4">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusClass}">
-                        ${emp.status}
+                        ${String(emp.status || '').toUpperCase()}
                     </span>
                 </td>
                 <td class="py-3 px-4 text-center">
@@ -491,7 +490,7 @@ async function viewEmployeeDetail(employeeId) {
 
         document.getElementById('detail-sector-badge').textContent = emp.sector || 'Sector General';
         document.getElementById('detail-base-badge').textContent = emp.base_operativa || 'Base Operativa 1';
-        document.getElementById('detail-status-badge').textContent = emp.status;
+        syncEmployeeActivityDetail(emp);
 
         // Avatar
         const avatarImg = document.getElementById('detail-avatar');
@@ -882,6 +881,7 @@ function openEmployeeModal(editData = null) {
     }
 
     updateEmployeeLicenseLabels();
+    setEmployeeStatusColor(document.getElementById('emp-status'));
     document.getElementById('employee-form-modal').classList.remove('hidden');
 }
 
@@ -899,6 +899,60 @@ function updateEmployeeLicenseLabels() {
 
 function focusEmployeeSearch() {
     document.getElementById('employee-search-filter').focus();
+}
+
+function setEmployeeStatusColor(element, status = element.value) {
+    element.classList.toggle('agent-status-active', status === 'Activo');
+    element.classList.toggle('agent-status-inactive', status === 'Inactivo');
+}
+
+function syncEmployeeActivityDetail(employee) {
+    const select = document.getElementById('detail-status-select');
+    select.value = employee.status;
+    setEmployeeStatusColor(select);
+    const badge = document.getElementById('detail-status-badge');
+    badge.textContent = employee.status.toUpperCase();
+    setEmployeeStatusColor(badge, employee.status);
+    for (const selector of ['#tab-licenses button', '#tab-overtime button', '#tab-events button']) {
+        document.querySelectorAll(selector).forEach(button => {
+            button.disabled = employee.status !== 'Activo';
+            button.title = employee.status === 'Activo' ? '' : 'Agente INACTIVO: solo consulta del historial';
+        });
+    }
+}
+
+async function changeCurrentEmployeeStatus() {
+    if (!currentEmployeeDetail) return;
+    const select = document.getElementById('detail-status-select');
+    const employee = currentEmployeeDetail;
+    const previous = employee.status;
+    select.disabled = true;
+    try {
+        const updated = await API.updateEmployee(employee.id, { status: select.value });
+        allEmployeesCache = allEmployeesCache.map(item => item.id === updated.id ? updated : item);
+        if (currentEmployeeDetail?.id === updated.id) {
+            currentEmployeeDetail = updated;
+            syncEmployeeActivityDetail(updated);
+        }
+        filterEmployeesTable();
+        await loadDashboard();
+        showToast(`Agente ${updated.status.toUpperCase()}. Historial conservado.`, 'success');
+    } catch (error) {
+        if (currentEmployeeDetail?.id === employee.id) {
+            select.value = previous;
+            setEmployeeStatusColor(select);
+        }
+        showToast(error.message || 'No se pudo cambiar el estado laboral', 'error');
+    } finally {
+        select.disabled = false;
+    }
+}
+
+function currentEmployeeCanReceiveNovelties() {
+    if (!currentEmployeeDetail) return false;
+    if (currentEmployeeDetail.status === 'Activo') return true;
+    showToast('El agente está INACTIVO. Solo se puede consultar su historial.', 'info');
+    return false;
 }
 
 function closeEmployeeModal() {
@@ -1059,7 +1113,7 @@ async function populateEmployeeSelect(selectId, selectedId = null) {
     select.replaceChildren(new Option('Cargando agentes...', ''));
     select.disabled = true;
     try {
-        select.employeeOptions = await API.getEmployees();
+        select.employeeOptions = await API.getEmployees({ status: 'Activo' });
         const search = document.getElementById(`${selectId}-search`);
         if (search) search.value = '';
         filterEmployeeSelect(selectId, '', selectedId);
@@ -1094,7 +1148,7 @@ async function openLicenseModal(selectedId = null) {
 }
 
 function openLicenseModalForCurrent() {
-    if (!currentEmployeeDetail) return;
+    if (!currentEmployeeCanReceiveNovelties()) return;
     openLicenseModal(currentEmployeeDetail.id);
 }
 
@@ -1209,7 +1263,7 @@ async function openOvertimeModal(selectedId = null) {
 }
 
 function openOvertimeModalForCurrent() {
-    if (!currentEmployeeDetail) return;
+    if (!currentEmployeeCanReceiveNovelties()) return;
     openOvertimeModal(currentEmployeeDetail.id);
 }
 
@@ -1329,7 +1383,7 @@ async function openEventModal(selectedId = null) {
 }
 
 function openEventModalForCurrent() {
-    if (!currentEmployeeDetail) return;
+    if (!currentEmployeeCanReceiveNovelties()) return;
     openEventModal(currentEmployeeDetail.id);
 }
 

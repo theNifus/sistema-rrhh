@@ -165,3 +165,17 @@ Por elección del usuario se publicó la rama codex/gestion-agentes-dni y se abr
 - Inspección: el prototipo ofrece Activo, Licencia e Inactivo/Baja. Debe separarse ausencia por licencia del estado laboral. Adaptación funcional aún pendiente.
 - Observaciones ya está en el formulario de alta/edición del PR #1, persiste en notes y se muestra en la ficha; se prevé verificarlo con el cambio de estados.
 - Registrado diseño acotado en CONTEXTO_DEL_PROYECTO.md; pendiente de confirmación antes de implementar. Estos cambios son documentales y no eliminan agentes ni modifican estados.
+
+### 19/10/2026 — estado ACTIVO / INACTIVO confirmado e implementado
+
+El usuario confirmó que INACTIVO conserva sus datos, pero no habilita a trabajar. Se amplía el PR #1 con esta regla.
+
+- Desplegable de dos opciones ACTIVO verde / INACTIVO rojo, en alta/edición y ficha. El listado y los filtros usan los mismos estados.
+- Inactivos fuera de los selectores para nuevas cargas. Botones de nuevas novedades deshabilitados en su ficha y control también en servidor: se rechazan nuevas extras/guardias, eventos y licencias de un agente inactivo.
+- Cambiar estado conserva DNI, legajo, observaciones, documentos e historial. Se mantiene consulta de inactivos y reactivación por usuarios autorizados.
+- Separadas las licencias vigentes del estado laboral. Ya no se cambia automáticamente el agente a Licencia al cargar una ausencia. Estadísticas y ausencias actuales calculadas sobre agentes activos. Corregida la misma selección en el contexto local de Gemini, sin efectuar llamadas externas.
+- Migración con respaldo previo de estados anteriores: Licencia a Activo, Baja a Inactivo. No se eliminan registros.
+- Observaciones opcionales verificadas en alta, ficha, edición y desactivación.
+- Verificación: 20 pruebas de API, historial, permisos, migración, ausencia y exportaciones; recorrido real en Chrome que comprueba colores, persistencia de observaciones, cambio a INACTIVO, exclusión del selector y rechazo de carga directa por API. Sintaxis JS y diff sin errores.
+- Revisión detectó una omisión del filtro de inactivos en contexto de ausencias de IA; se reprodujo con una prueba de base temporal y se corrigió.
+- Pendiente sin ejecutar: limpieza de agentes ficticios y sus registros de ejemplo antes de la importación real. La base binaria de GitHub y los adjuntos no forman parte de esta publicación. Se conservan los demás pendientes de licencias y carga de nómina.

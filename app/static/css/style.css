@@ -1,5 +1,25 @@
 /* Custom styles and polish for RRHH System */
 
+select.agent-status-active, #detail-status-badge.agent-status-active {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: #6ee7b7;
+}
+select.agent-status-inactive, #detail-status-badge.agent-status-inactive {
+    background: #fff1f2;
+    color: #be123c;
+    border-color: #fda4af;
+}
+#emp-status option[value="Activo"], #detail-status-select option[value="Activo"] {
+    color: #047857;
+    background: #ecfdf5;
+}
+#emp-status option[value="Inactivo"], #detail-status-select option[value="Inactivo"] {
+    color: #be123c;
+    background: #fff1f2;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
     width: 6px;
@@ -74,3 +94,4 @@
         transform: translateX(0);
     }
 }
+

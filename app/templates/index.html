@@ -398,7 +398,6 @@
                             <select id="employee-status-filter" onchange="filterEmployeesTable()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
                                 <option value="">Todos los Estados</option>
                                 <option value="Activo">Activos</option>
-                                <option value="Licencia">En Licencia</option>
                                 <option value="Inactivo">Inactivos / Baja</option>
                             </select>
                         </div>
@@ -866,6 +865,12 @@
                         </div>
                         <p id="detail-job-dept" class="text-xs text-blue-200 mt-0.5">Puesto • Turno</p>
                         <p id="detail-legajo-dni" class="text-xs text-slate-400 font-mono mt-0.5">DNI: —</p>
+                        <label class="admin-operator-only block mt-2 text-xs" for="detail-status-select">Estado laboral
+                            <select id="detail-status-select" onchange="changeCurrentEmployeeStatus()" class="ml-2 px-3 py-1 rounded-lg font-semibold border">
+                                <option value="Activo">ACTIVO</option>
+                                <option value="Inactivo">INACTIVO</option>
+                            </select>
+                        </label>
                     </div>
                 </div>
                 <button onclick="closeEmployeeDetailModal()" class="text-slate-400 hover:text-white p-2 text-lg">
@@ -1103,10 +1108,9 @@
                         </div>
                         <div>
                             <label class="block font-semibold text-slate-600 mb-1">Estado</label>
-                            <select id="emp-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                                <option value="Activo">Activo</option>
-                                <option value="Licencia">Licencia</option>
-                                <option value="Inactivo">Inactivo / Baja</option>
+                            <select id="emp-status" onchange="setEmployeeStatusColor(this)" class="w-full px-3 py-2 border rounded-lg font-semibold">
+                                <option value="Activo">ACTIVO</option>
+                                <option value="Inactivo">INACTIVO</option>
                             </select>
                         </div>
                     </div>

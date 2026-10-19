@@ -54,7 +54,8 @@ def list_licenses(
     if status:
         query = query.filter(EmployeeLicense.status == status)
     if active_today:
-        query = query.filter(
+        query = query.join(Employee).filter(
+            Employee.status == "Activo",
             EmployeeLicense.start_date <= today,
             EmployeeLicense.end_date >= today,
             EmployeeLicense.status == "Aprobada",
@@ -69,7 +70,8 @@ def get_active_licenses_today(
     current_user: User = Depends(get_current_user),
 ):
     today = date.today()
-    licenses = db.query(EmployeeLicense).filter(
+    licenses = db.query(EmployeeLicense).join(Employee).filter(
+        Employee.status == "Activo",
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
         EmployeeLicense.status == "Aprobada",
@@ -92,6 +94,8 @@ def create_license(
     employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    if employee.status != "Activo":
+        raise HTTPException(status_code=400, detail="El agente está INACTIVO; no se pueden cargar nuevas licencias")
 
     try:
         start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
@@ -126,11 +130,6 @@ def create_license(
         approved_by=approved_by or current_user.full_name,
     )
     db.add(license_record)
-
-    # If license is active today and status is Aprobada, update employee status to Licencia
-    today = date.today()
-    if start_date <= today <= end_date and status == "Aprobada":
-        employee.status = "Licencia"
 
     db.commit()
     db.refresh(license_record)

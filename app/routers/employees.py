@@ -93,18 +93,19 @@ def get_employees_statistics(
 
     total = base_query.count()
     active = base_query.filter(Employee.status == "Activo").count()
-    on_leave = base_query.filter(Employee.status == "Licencia").count()
     inactive = base_query.filter(Employee.status.in_(["Inactivo", "Baja"])).count()
     
     # Check licenses active today
     active_licenses_query = db.query(EmployeeLicense).join(Employee).filter(
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
-        EmployeeLicense.status == "Aprobada"
+        EmployeeLicense.status == "Aprobada",
+        Employee.status == "Activo"
     )
     if base_operativa:
         active_licenses_query = active_licenses_query.filter(Employee.base_operativa == base_operativa)
     active_licenses_today = active_licenses_query.count()
+    on_leave = active_licenses_query.with_entities(EmployeeLicense.employee_id).distinct().count()
 
     # Birthdays in current month
     current_month = today.month

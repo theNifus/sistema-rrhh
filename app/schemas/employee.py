@@ -8,6 +8,13 @@ LegalRegime = Literal['10430', '10471']
 
 
 class IdentityInput(BaseModel):
+    @field_validator('status', mode='before', check_fields=False)
+    @classmethod
+    def validate_work_status(cls, value):
+        if value not in ('Activo', 'Inactivo'):
+            raise ValueError('El estado laboral debe ser Activo o Inactivo')
+        return value
+
     @field_validator('document_number', mode='before', check_fields=False)
     @classmethod
     def validate_dni(cls, value):

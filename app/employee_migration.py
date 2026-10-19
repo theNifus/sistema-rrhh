@@ -30,7 +30,12 @@ def migrate_employee_identity(db_path):
             if canonical != dni:
                 normalized.append((canonical, key))
         empty_legajos = db.execute("SELECT COUNT(*) FROM employees WHERE legajo IS NOT NULL AND trim(legajo) = ''").fetchone()[0]
-        if not missing and not rebuild and not normalized and not empty_legajos:
+        work_status_changes = []
+        if 'status' in columns:
+            mapping = {'Licencia': 'Activo', 'Baja': 'Inactivo'}
+            work_status_changes = [(mapping[status], key) for key, status in db.execute(
+                "SELECT id,status FROM employees WHERE status IN ('Licencia','Baja')")]
+        if not missing and not rebuild and not normalized and not empty_legajos and not work_status_changes:
             return
         # Backup SQLite coherente antes de cualquier cambio de esquema o dato.
         stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
@@ -58,6 +63,8 @@ def migrate_employee_identity(db_path):
             for name, sql_type in missing.items():
                 db.execute(f'ALTER TABLE employees ADD COLUMN {name} {sql_type}')
             db.executemany('UPDATE employees SET document_number=? WHERE id=?', normalized)
+            if work_status_changes:
+                db.executemany('UPDATE employees SET status=? WHERE id=?', work_status_changes)
             db.execute("UPDATE employees SET legajo=NULL WHERE trim(legajo) = ''")
             if db.execute('PRAGMA foreign_key_check').fetchall():
                 raise ValueError('Referencias históricas inconsistentes; se canceló la migración')

@@ -100,6 +100,8 @@ def create_overtime(
     employee = db.query(Employee).filter(Employee.id == ot_in.employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    if employee.status != "Activo":
+        raise HTTPException(status_code=400, detail="El agente está INACTIVO; no se pueden cargar nuevas extras o guardias")
 
     period = ot_in.period or ot_in.date.strftime("%Y-%m")
     

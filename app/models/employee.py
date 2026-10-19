@@ -52,7 +52,7 @@ class Employee(Base):
     bank_name = Column(String(50), nullable=True)
     bank_cbu = Column(String(50), nullable=True)
     health_insurance = Column(String(100), nullable=True) # Obra Social / Prepaga
-    status = Column(String(30), default="Activo") # Activo, Licencia, Inactivo / Baja
+    status = Column(String(30), default="Activo") # Estado laboral: Activo o Inactivo
     termination_date = Column(Date, nullable=True) # Fecha de egreso si aplica
     
     # Multimedia & Extras

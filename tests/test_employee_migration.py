@@ -53,3 +53,16 @@ def test_migration_stops_on_normalized_dni_collision_without_losing_data(tmp_pat
     with sqlite3.connect(path) as db:
         assert db.execute('SELECT COUNT(*) FROM employees').fetchone()[0] == 2
         assert db.execute('SELECT title FROM employee_events').fetchone()[0] == 'Entrega'
+
+
+def test_legacy_leave_is_not_employment_inactivity(tmp_path, monkeypatch):
+    path = legacy_database(tmp_path)
+    with sqlite3.connect(path) as db:
+        db.execute('ALTER TABLE employees ADD COLUMN status TEXT')
+        db.execute("UPDATE employees SET status='Licencia'")
+        db.execute("INSERT INTO employees (id,legajo,document_number,status) VALUES (8,'OLD2','30123457','Baja')")
+    monkeypatch.setattr(migrate_db, 'DATA_DIR', tmp_path)
+    migrate_db.run_migration()
+    with sqlite3.connect(path) as db:
+        assert db.execute('SELECT id,status FROM employees ORDER BY id').fetchall() == [(7,'Activo'),(8,'Inactivo')]
+        assert db.execute('SELECT employee_id FROM employee_events').fetchone()[0] == 7
