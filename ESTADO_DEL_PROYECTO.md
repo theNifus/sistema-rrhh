@@ -2,7 +2,7 @@
 
 > **Última actualización:** 19 de octubre de 2026  
 > **Repositorio GitHub:** [theNifus/sistema-rrhh](https://github.com/theNifus/sistema-rrhh) *(Privado)*  
-> **Rama de este cambio:** `codex/gestion-agentes-dni` (base: `main`; integración pendiente)
+> **Rama principal:** `main` — PR #1 integrado el 19/10/2026
 > **Regla operativa:** Este documento se actualiza obligatoriamente en cada cambio para garantizar la continuidad y portabilidad entre diferentes computadoras y oficinas.
 
 ---
@@ -179,3 +179,9 @@ El usuario confirmó que INACTIVO conserva sus datos, pero no habilita a trabaja
 - Verificación: 20 pruebas de API, historial, permisos, migración, ausencia y exportaciones; recorrido real en Chrome que comprueba colores, persistencia de observaciones, cambio a INACTIVO, exclusión del selector y rechazo de carga directa por API. Sintaxis JS y diff sin errores.
 - Revisión detectó una omisión del filtro de inactivos en contexto de ausencias de IA; se reprodujo con una prueba de base temporal y se corrigió.
 - Pendiente sin ejecutar: limpieza de agentes ficticios y sus registros de ejemplo antes de la importación real. La base binaria de GitHub y los adjuntos no forman parte de esta publicación. Se conservan los demás pendientes de licencias y carga de nómina.
+
+### 19/10/2026 — integración autorizada a main
+
+A pedido del usuario se integró el [PR #1](https://github.com/theNifus/sistema-rrhh/pull/1) en main mediante el commit db862c870f52a090774e1d7196ac701d4a33790d. Antes de integrar se repitieron las 20 pruebas (aprobadas) y se cotejaron por SHA los 27 archivos del cambio con la copia local probada. Se prepara la visualización local para el usuario; no se instala todavía en la oficina ni se elimina la base ficticia.
+
+**Estado vigente:** funcionalidades del PR #1 disponibles en main. Próximos pendientes: revisar la interfaz con el usuario, limpiar datos de ejemplo cuando corresponda, importar nómina validada y completar reglas de anual/STRESS. Los apartados anteriores que indican integración pendiente son registros históricos previos a este paso.
