@@ -117,3 +117,11 @@ Cuando abras este repositorio en otra computadora:
 - Detectada incompatibilidad de importación directa: nombre completo frente a apellido/nombre separados, tres legajos faltantes y campos específicos de la oficina todavía ausentes.
 - No se modificó código ni se importaron agentes. Pendiente confirmar el diseño acotado de adaptación y ejecutar sus pruebas.
 - Validación documental: cotejo con el pedido y lectura posterior de los archivos guardados en GitHub.
+
+### 19/10/2026 — Codex — identificación por DNI y vinculación de novedades
+
+- Registrado pedido de alta de agentes y consulta/búsqueda con apertura de ficha.
+- Confirmado por el usuario que DNI será la identificación funcional definitiva; legajo puede variar y la identificación provisoria debe retirarse de la interfaz.
+- Inspección estática: el listado destaca legajo; eventos y extras ya referencian employees.id mediante employee_id. Pendiente validar estos flujos en local.
+- Registrada propuesta de DNI obligatorio/único, legajo opcional/modificable y selección por nombre y DNI, conservando clave técnica interna para el historial.
+- No se modificaron esquema, interfaz ni datos. Se actualizaron únicamente estado y contexto, cotejados mediante lectura posterior en GitHub.
