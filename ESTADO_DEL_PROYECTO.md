@@ -107,3 +107,13 @@ Cuando abras este repositorio en otra computadora:
 - Diferenciado el inventario heredado de las funciones verificadas. No se cambió ni ejecutó código de la aplicación.
 - Validación de este cambio: lectura del estado previo y README, cotejo con aclaraciones del usuario y comprobación de los documentos guardados en GitHub.
 - Próximo paso: inspección del código y validación local.
+
+### 19/10/2026 — Codex — normalización y campos del legajo
+
+- Aclarado que adaptar la nómina a la app local forma parte del alcance activo; la pausa corresponde a las bases operativas.
+- Registrado requerimiento de vencimiento de licencia de conducir para choferes.
+- Inspeccionados estáticamente app/models/employee.py, app/schemas/employee.py, app/routers/employees.py, app/migrate_db.py, app/static/js/app.js y app/templates/index.html.
+- Encontrados campos existentes de número, categoría y vencimiento de habilitación, formulario y avisos a 30 días. Pendiente comprobar persistencia y visualización local.
+- Detectada incompatibilidad de importación directa: nombre completo frente a apellido/nombre separados, tres legajos faltantes y campos específicos de la oficina todavía ausentes.
+- No se modificó código ni se importaron agentes. Pendiente confirmar el diseño acotado de adaptación y ejecutar sus pruebas.
+- Validación documental: cotejo con el pedido y lectura posterior de los archivos guardados en GitHub.
