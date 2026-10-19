@@ -1,0 +1,102 @@
+# Contexto del proyecto: RR. HH. SIES VI
+
+Última actualización: 19 de octubre de 2026.
+
+## Propósito y prioridad actual
+
+Adaptar el prototipo iniciado con Antigravity a la gestión real de personal de la oficina del usuario en SIES VI, dentro del Ministerio de Salud de la Provincia de Buenos Aires.
+
+La prioridad es que la aplicación funcione correctamente de manera local para la oficina. La adaptación y conexión entre bases operativas, el acceso remoto y la ampliación a otras oficinas quedan en pausa por decisión del usuario. El soporte multi-base del prototipo no justifica ampliar ahora el alcance.
+
+El prototipo fue creado con contexto general de una aplicación de RR. HH. Sus módulos y reglas deben contrastarse con la necesidad de esta oficina antes de darse por adecuados.
+
+Este documento reúne lo confirmado por el usuario en el chat de Codex. No presupone conocimiento de otros chats ni una descripción completa del SIES. Las reglas operativas aquí registradas no equivalen a una verificación jurídica.
+
+## Continuidad entre Antigravity y Codex
+
+Antes de trabajar, leer este archivo y ESTADO_DEL_PROYECTO.md, y revisar el código relacionado.
+- CONTEXTO_DEL_PROYECTO.md conserva propósito, alcance y reglas de la oficina.
+- ESTADO_DEL_PROYECTO.md conserva implementación, cambios, validaciones, pendientes y próximo paso.
+- Toda modificación del proyecto debe quedar registrada en ESTADO_DEL_PROYECTO.md, incluyendo cambios documentales, de código, datos o configuración.
+- Cuando cambien requisitos o decisiones de la oficina, actualizar también este contexto.
+- Distinguir lo solicitado, lo implementado y lo efectivamente probado. No dar por operativo un módulo solo por su descripción.
+- Registrar qué se cambió, por qué, cómo se verificó y qué queda pendiente. No depender de la memoria de un asistente.
+
+## Uso inicial y usuarios
+
+Dos perfiles para uso inicial:
+1. Administrativo de RR. HH.: gestión cotidiana de personal, licencias, horas extras y eventos.
+2. Usuario responsable como administrador: administración general del sistema.
+
+El prototipo documenta otros usuarios de prueba y sectores. Eso no implica autorización para desplegar accesos adicionales ahora. La matriz exacta de permisos todavía debe revisarse en el código y acordarse donde haga falta.
+
+## Necesidades de la oficina
+
+- Mantener la base de personal y sus datos personales y laborales.
+- Registrar licencias y consultar disponibilidad e historial.
+- Gestionar horas extras y eventos. El significado y flujo detallado de eventos queda por precisar.
+- Calcular licencia anual por antigüedad cuando corresponda y descontar los períodos tomados parcialmente.
+- Mantener separados régimen legal, condición laboral, función/sector y dependencia.
+- Usar la antigüedad reconocida en el recibo de sueldo, que el usuario identifica con el tiempo trabajado para el Ministerio de Salud. No sustituirla por la fecha de ingreso a esta oficina ni por la fecha de nacimiento.
+
+## Personal y licencias según lo confirmado por el usuario
+
+Hay personal bajo las leyes provinciales 10.430 y 10.471. No inferir el régimen solo por profesión o condición laboral.
+
+| Condición | Licencia anual | STRESS | Enfermedad |
+| --- | --- | --- | --- |
+| Planta permanente | Según antigüedad y reglas aplicables por validar | Cupo administrativo de 12 días, equivalente a 2 semanas completas de ausencia | Requisitos y límites por definir |
+| Becado habitual | 2 semanas, sin cálculo por antigüedad | Cupo administrativo de 6 días, equivalente a 1 semana completa | Requisitos y límites por definir |
+| Beca/IRAB | No corresponde | No corresponde | Sí corresponde; requisitos y límites por definir |
+| Art. 48 | No corresponde | No corresponde | No tiene licencias, según aclaración del usuario |
+
+Beca/IRAB es personal temporal contratado para contingencias, habitualmente por 4 a 5 meses. Es una categoría distinta de los becados habituales.
+
+Art. 48 es personal al que se paga por guardia efectivamente realizada: si no trabaja, no cobra. La comparación del usuario con cuentapropistas describe la modalidad de pago; no establece una clasificación jurídica adicional.
+
+## Forma de contar licencia anual y STRESS
+
+La aclaración final del usuario reemplaza interpretaciones anteriores del chat:
+- Se otorgan por semanas completas, comenzando un lunes y terminando un domingo.
+- Una semana representa 7 días corridos de ausencia y dos semanas representan 14 días corridos.
+- Domingos y feriados están dentro del período y no prolongan la licencia.
+- Para STRESS, el cupo administrativo de 6 días equivale a una semana y el de 12 días a dos semanas.
+- La anual puede consumirse parcialmente; la forma de convertir cada tramo por antigüedad a semanas debe confirmarse antes de automatizarla.
+- No aplicar automáticamente la conversión de STRESS a todos los tramos de anual sin confirmar la tabla usada por la oficina.
+- STRESS solo se habilita después de consumir toda la licencia anual correspondiente.
+
+## Apertura del sistema y períodos
+
+- Los saldos pendientes de años anteriores a 2026 se abrirán en cero.
+- La licencia anual correspondiente a 2026 se disfrutará en 2027.
+- No confundir año de devengamiento con año de disfrute.
+- Los cupos anuales de planta permanente no son cero: quedan por calcular con antigüedad y reglas confirmadas.
+- Falta precisar qué período corresponde a STRESS y cómo se trata el cambio de año.
+
+## Base inicial de personal
+
+El usuario aportó LISTADO AGENTES SIES VI.xlsx. En el espacio local de este chat se prepararon CSV/JSON normalizados y un informe de revisión, sin modificar el Excel original ni importar datos en la aplicación.
+
+Resultado de la extracción:
+- 95 agentes: 58 de planta permanente, 23 becados, 9 Beca/IRAB, 4 Art. 48 y 1 sin situación informada.
+- No incluye antigüedad reconocida del recibo ni régimen legal individual.
+- Hay caracteres dañados y datos faltantes que requieren cotejo.
+- Se conservaron referencias a filas de origen y no se fusionaron personas automáticamente.
+- Los archivos normalizados son entregables locales de Codex; su presencia en este repositorio no está confirmada.
+
+No registrar datos personales de agentes, certificados, claves ni credenciales reales en estos documentos. No subir la nómina al repositorio como parte de una actualización documental.
+
+## Pendientes que requieren definición o validación
+
+1. Tabla de licencia anual y conversión a semanas para cada régimen y antigüedad.
+2. Fecha de corte, formato de captura y actualización de antigüedad reconocida.
+3. Reglas de fraccionamiento, requisitos y límites de enfermedad, y tratamiento de STRESS por período.
+4. Identificación del régimen y antigüedad de cada agente, y revisión de faltantes del Excel.
+5. Permisos efectivos de los dos perfiles iniciales y funcionamiento local de inicio de sesión, persistencia y módulos.
+6. Revisión del código para conocer qué controles y cálculos existen realmente.
+
+## Base técnica documentada
+
+FastAPI, SQLite local y frontend HTML/Tailwind/JavaScript. La documentación previa declara módulos de legajos, licencias, guardias/horas extras, eventos/EPP, vencimientos, Gemini y respaldos. Codex leyó esa documentación, pero todavía no ejecutó ni auditó esos módulos.
+
+Gemini, Drive y las funciones adicionales del prototipo no deben desplazar el objetivo de estabilizar la gestión local y sus reglas.
