@@ -153,3 +153,7 @@ Cuando abras este repositorio en otra computadora:
 **Pendientes / límites:** importar los 95 agentes tras cotejar nombres y faltantes; completar antigüedad y régimen; definir/implementar tabla de anual, fraccionamiento y STRESS. No se tocaron reglas de vacaciones ni el trabajo entre bases. Permisos de licencias/adjuntos y demás funciones requieren revisión específica. La interfaz aún usa recursos CSS externos del prototipo; no se afirma funcionamiento totalmente sin Internet.
 
 **Próximo paso:** revisar e integrar el cambio y luego preparar la carga de nómina con validación previa. Instrucciones de prueba en tests/README.md y dependencias en requirements-dev.txt.
+
+### 19/10/2026 — publicación para revisión
+
+Por elección del usuario se publicó la rama codex/gestion-agentes-dni y se abrió el [Pull Request #1](https://github.com/theNifus/sistema-rrhh/pull/1) contra main. No se integró ni desplegó. Los 24 archivos iniciales se cotejaron por SHA con la copia local y la base binaria del repositorio se conservó intacta. Antes de publicar se repitió la suite: 13 pruebas aprobadas, con avisos de deprecación ya registrados.
