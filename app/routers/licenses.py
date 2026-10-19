@@ -23,6 +23,7 @@ def _format_license(lic: EmployeeLicense) -> dict:
         "employee_id": lic.employee_id,
         "employee_name": f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
         "employee_legajo": emp.legajo if emp else "",
+        "employee_dni": emp.document_number if emp else "",
         "license_type": lic.license_type,
         "start_date": lic.start_date,
         "end_date": lic.end_date,
@@ -171,3 +172,4 @@ def delete_license(
     db.delete(lic)
     db.commit()
     return {"message": "Licencia eliminada exitosamente"}
+

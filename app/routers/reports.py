@@ -63,7 +63,7 @@ def export_employees_excel(
     ws.title = "Nómina de Empleados"
 
     columns = [
-        "Legajo", "DNI/CUIT", "Apellido", "Nombre", "Puesto", "Departamento",
+        "DNI", "Legajo", "Apellido", "Nombre", "Puesto", "Departamento",
         "Estado", "Fecha Ingreso", "Tipo Contrato", "Horario", "Sueldo",
         "Teléfono", "Email Laboral", "Email Personal", "Obra Social",
         "Contacto Emergencia", "Tel. Emergencia", "Parentesco Emergencia"
@@ -72,8 +72,8 @@ def export_employees_excel(
 
     for emp in employees:
         ws.append([
-            emp.legajo,
             emp.document_number,
+            emp.legajo,
             emp.last_name,
             emp.first_name,
             emp.job_title,
@@ -120,7 +120,7 @@ def export_overtime_excel(
     ws.title = f"Horas Extras {target_period}"
 
     columns = [
-        "Periodo", "Fecha", "Legajo", "Empleado", "Departamento",
+        "Periodo", "Fecha", "DNI", "Legajo", "Empleado", "Departamento",
         "Hs 50%", "Hs 100%", "Total Horas", "Motivo/Tarea", "Estado", "Aprobado Por"
     ]
     _style_header_row(ws, columns)
@@ -130,6 +130,7 @@ def export_overtime_excel(
         ws.append([
             r.period,
             r.date.strftime("%d/%m/%Y") if r.date else "",
+            emp.document_number if emp else "",
             emp.legajo if emp else "",
             f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
             emp.department if emp else "",
@@ -174,7 +175,7 @@ def export_licenses_excel(
     ws.title = "Registro de Licencias"
 
     columns = [
-        "Legajo", "Empleado", "Departamento", "Tipo Licencia",
+        "DNI", "Legajo", "Empleado", "Departamento", "Tipo Licencia",
         "Desde", "Hasta", "Total Días", "Diagnóstico/Motivo", "Estado", "Aprobado Por"
     ]
     _style_header_row(ws, columns)
@@ -182,6 +183,7 @@ def export_licenses_excel(
     for lic in licenses:
         emp = lic.employee
         ws.append([
+            emp.document_number if emp else "",
             emp.legajo if emp else "",
             f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
             emp.department if emp else "",
@@ -206,3 +208,4 @@ def export_licenses_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+

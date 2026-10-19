@@ -57,7 +57,11 @@ const API = {
                 } catch {
                     errorData = { detail: res.statusText };
                 }
-                throw new Error(errorData.detail || 'Error en la solicitud');
+                const detail = errorData.detail;
+                const message = Array.isArray(detail)
+                    ? detail.map(item => `${item.loc?.slice(1).join('.') || 'Dato'}: ${item.msg}`).join('; ')
+                    : detail;
+                throw new Error(message || 'Error en la solicitud');
             }
 
             const contentType = res.headers.get('content-type') || '';
@@ -288,3 +292,4 @@ const API = {
         });
     }
 };
+

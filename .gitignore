@@ -26,3 +26,10 @@ Desktop.ini
 .idea/
 *.swp
 *.swo
+
+# Bases de trabajo y copias previas a migración (no versionar datos personales)
+data/*.db
+data/*.db-*
+storage/documents/
+test-results/
+

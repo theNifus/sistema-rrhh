@@ -22,6 +22,7 @@ def _format_event(ev: EmployeeEvent) -> dict:
         "employee_id": ev.employee_id,
         "employee_name": f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
         "employee_legajo": emp.legajo if emp else "",
+        "employee_dni": emp.document_number if emp else "",
         "event_type": ev.event_type,
         "title": ev.title,
         "description": ev.description,
@@ -56,7 +57,7 @@ def create_event(
     description: Optional[str] = Form(None),
     attachment_file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
@@ -95,7 +96,7 @@ def create_event(
 def delete_event(
     event_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     event = db.query(EmployeeEvent).filter(EmployeeEvent.id == event_id).first()
     if not event:
@@ -104,3 +105,4 @@ def delete_event(
     db.delete(event)
     db.commit()
     return {"message": "Evento eliminado exitosamente"}
+

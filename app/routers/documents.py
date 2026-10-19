@@ -31,6 +31,7 @@ def _format_document(doc: EmployeeDocument) -> dict:
         "employee_id": doc.employee_id,
         "employee_name": f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
         "employee_legajo": emp.legajo if emp else "",
+        "employee_dni": emp.document_number if emp else "",
         "category": doc.category,
         "title": doc.title,
         "file_name": doc.file_name,
@@ -189,3 +190,4 @@ def delete_document(
     db.delete(doc)
     db.commit()
     return {"message": "Documento eliminado exitosamente"}
+

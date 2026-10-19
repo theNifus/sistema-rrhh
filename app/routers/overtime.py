@@ -20,6 +20,7 @@ def _format_overtime(ot: EmployeeOvertime) -> dict:
         "employee_id": ot.employee_id,
         "employee_name": f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
         "employee_legajo": emp.legajo if emp else "",
+        "employee_dni": emp.document_number if emp else "",
         "employee_department": emp.department if emp else "",
         "date": ot.date,
         "period": ot.period,
@@ -69,6 +70,7 @@ def get_overtime_summary(
             summary_by_employee[emp_id] = {
                 "employee_id": emp_id,
                 "legajo": emp.legajo if emp else "",
+                "employee_dni": emp.document_number if emp else "",
                 "employee_name": f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
                 "department": emp.department if emp else "",
                 "hours_50": 0.0,
@@ -93,7 +95,7 @@ def get_overtime_summary(
 def create_overtime(
     ot_in: OvertimeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     employee = db.query(Employee).filter(Employee.id == ot_in.employee_id).first()
     if not employee:
@@ -121,7 +123,7 @@ def update_overtime(
     overtime_id: int,
     ot_in: OvertimeUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     ot = db.query(EmployeeOvertime).filter(EmployeeOvertime.id == overtime_id).first()
     if not ot:
@@ -142,7 +144,7 @@ def update_overtime(
 def delete_overtime(
     overtime_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     ot = db.query(EmployeeOvertime).filter(EmployeeOvertime.id == overtime_id).first()
     if not ot:
@@ -151,3 +153,4 @@ def delete_overtime(
     db.delete(ot)
     db.commit()
     return {"message": "Registro de horas extras eliminado exitosamente"}
+

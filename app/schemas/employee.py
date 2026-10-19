@@ -1,9 +1,32 @@
-from typing import Optional, List
+from typing import Optional, List, Literal
 from datetime import date, datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+from app.identity import normalize_dni
+
+EmploymentCondition = Literal['PLANTA_PERMANENTE', 'BECADO', 'BECA_IRAB', 'ART_48']
+LegalRegime = Literal['10430', '10471']
+
+
+class IdentityInput(BaseModel):
+    @field_validator('document_number', mode='before', check_fields=False)
+    @classmethod
+    def validate_dni(cls, value):
+        return normalize_dni(value)
+
+    @field_validator('legajo', mode='before', check_fields=False)
+    @classmethod
+    def optional_legajo(cls, value):
+        return value.strip() or None if isinstance(value, str) else value
+
+    @field_validator('first_name', 'last_name', 'job_title', 'department', mode='before', check_fields=False)
+    @classmethod
+    def required_text(cls, value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError('Este dato es obligatorio')
+        return value.strip()
 
 class EmployeeBase(BaseModel):
-    legajo: str
+    legajo: Optional[str] = None
     document_number: str
     first_name: str
     last_name: str
@@ -35,6 +58,9 @@ class EmployeeBase(BaseModel):
     emergency_contact_relationship: Optional[str] = None
 
     # Laboral
+    employment_condition: Optional[EmploymentCondition] = None
+    legal_regime: Optional[LegalRegime] = None
+    recognized_seniority_date: Optional[date] = None
     job_title: str
     department: str
     manager: Optional[str] = None
@@ -50,10 +76,10 @@ class EmployeeBase(BaseModel):
     notes: Optional[str] = None
     photo_path: Optional[str] = None
 
-class EmployeeCreate(EmployeeBase):
+class EmployeeCreate(EmployeeBase, IdentityInput):
     pass
 
-class EmployeeUpdate(BaseModel):
+class EmployeeUpdate(IdentityInput):
     legajo: Optional[str] = None
     document_number: Optional[str] = None
     first_name: Optional[str] = None
@@ -81,6 +107,9 @@ class EmployeeUpdate(BaseModel):
     emergency_contact_relationship: Optional[str] = None
 
     job_title: Optional[str] = None
+    employment_condition: Optional[EmploymentCondition] = None
+    legal_regime: Optional[LegalRegime] = None
+    recognized_seniority_date: Optional[date] = None
     department: Optional[str] = None
     manager: Optional[str] = None
     hire_date: Optional[date] = None
@@ -97,7 +126,7 @@ class EmployeeUpdate(BaseModel):
 
 class EmployeeSummary(BaseModel):
     id: int
-    legajo: str
+    legajo: Optional[str] = None
     document_number: str
     first_name: str
     last_name: str
@@ -121,3 +150,4 @@ class EmployeeResponse(EmployeeBase):
 
     class Config:
         from_attributes = True
+
