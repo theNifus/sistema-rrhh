@@ -100,3 +100,13 @@ No registrar datos personales de agentes, certificados, claves ni credenciales r
 FastAPI, SQLite local y frontend HTML/Tailwind/JavaScript. La documentación previa declara módulos de legajos, licencias, guardias/horas extras, eventos/EPP, vencimientos, Gemini y respaldos. Codex leyó esa documentación, pero todavía no ejecutó ni auditó esos módulos.
 
 Gemini, Drive y las funciones adicionales del prototipo no deben desplazar el objetivo de estabilizar la gestión local y sus reglas.
+
+## Normalización para la aplicación y vencimiento de conducir
+
+El usuario aclara que la normalización de la nómina sigue dentro del alcance activo: debe adecuarse a los campos y necesidades de la aplicación local. La pausa sobre bases se refiere a la adaptación y conexión entre bases operativas.
+
+Se requiere registrar el vencimiento de la licencia de conducir de choferes. La inspección estática de Codex detectó campos existentes professional_license_number, professional_license_category y professional_license_expiry en modelo, esquema API y formulario, y avisos de vencimientos a 30 días. Se usan genéricamente para matrícula o carnet. No se probó su funcionamiento local.
+
+La tabla employees exige legajo, apellido y nombre separados, puesto y departamento. La nómina normalizada conserva nombre completo y tres legajos ausentes; no está lista para importarse directamente al modelo actual. No inventar legajos ni separar nombres ambiguos automáticamente. Faltan campos específicos de condición laboral, régimen y antigüedad reconocida. Las fechas de conducir no están en el Excel: deben completarse manualmente, conservando el valor ausente mientras tanto.
+
+Diseño por confirmar: adaptar los campos comunes del legajo, aprovechar el vencimiento existente con etiquetas claras para choferes y mantener los registros incompletos identificados para revisión. La importación deberá mostrar lo que puede cargarse y lo que queda pendiente, sin descartar agentes silenciosamente. Aún no se implementaron cambios funcionales.
