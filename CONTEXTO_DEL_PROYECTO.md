@@ -109,7 +109,7 @@ Se requiere registrar el vencimiento de la licencia de conducir de choferes. La 
 
 La tabla employees exige legajo, apellido y nombre separados, puesto y departamento. La nómina normalizada conserva nombre completo y tres legajos ausentes; no está lista para importarse directamente al modelo actual. No inventar legajos ni separar nombres ambiguos automáticamente. Faltan campos específicos de condición laboral, régimen y antigüedad reconocida. Las fechas de conducir no están en el Excel: deben completarse manualmente, conservando el valor ausente mientras tanto.
 
-Diseño por confirmar: adaptar los campos comunes del legajo, aprovechar el vencimiento existente con etiquetas claras para choferes y mantener los registros incompletos identificados para revisión. La importación deberá mostrar lo que puede cargarse y lo que queda pendiente, sin descartar agentes silenciosamente. Aún no se implementaron cambios funcionales.
+Diseño aprobado e implementado en la rama codex/gestion-agentes-dni: campos comunes del legajo y vencimiento existente con etiquetas claras para choferes. El importador de nómina sigue pendiente; deberá mostrar lo que puede cargarse y lo que queda por revisar, sin descartar agentes silenciosamente.
 
 ## Identificación y flujo de personal
 
@@ -119,4 +119,35 @@ El DNI será la identificación funcional definitiva de cada agente, visible en 
 
 La inspección estática detectó que el prototipo destaca legajo sobre DNI en el listado y vincula eventos y extras mediante employees.id. Conservar esa clave técnica interna permite mantener las relaciones sin exponerla como identificación del agente. La nómina local usa id_importacion para rastrear la fila fuente; es trazabilidad de preparación, no identificación para la interfaz.
 
-Diseño funcional pendiente de implementación: DNI obligatorio y único, legajo secundario y opcional, nombre y DNI visibles al seleccionar agentes para eventos y extras. No se modificó aún el esquema ni la interfaz para aplicar esta decisión.
+Diseño funcional confirmado por el usuario e implementado en la rama codex/gestion-agentes-dni: DNI obligatorio y único normalizado sin puntos ni espacios, legajo secundario y opcional, nombre y DNI visibles al seleccionar agentes para eventos y extras. La base existente se migra conservando claves internas y una copia previa. Pendiente integrar esta rama e instalarla en la oficina.
+
+
+## Implementación local del 19/10/2026
+
+- Alta mediante Nuevo agente y acceso Consultar / buscar agente; búsqueda por DNI (con o sin puntos), apellido/nombre y legajo opcional.
+- Ficha y edición conservan DNI, legajo, situación de revista, régimen legal, fecha de antigüedad reconocida, dependencia, email personal, domicilio y observaciones.
+- Los choferes ven número, categoría y vencimiento de licencia de conducir usando los campos de habilitación existentes. Los avisos existentes a 30 días se conservaron.
+- Eventos y extras permiten al perfil RRHH seleccionar agentes por nombre y DNI. Se mantienen asociados por la clave técnica interna al cambiar el legajo.
+- Reportes de nómina, extras y licencias incluyen DNI. No se generan identificadores provisorios en el alta.
+- La migración conserva registros y relaciones; ante DNI inválidos o duplicados canónicos, se detiene para revisión sin fusionar datos.
+- Verificado con SQLite temporal y datos ficticios: 13 pruebas API/migración/exportaciones y un recorrido completo en Chrome. No equivale a validación integral de todos los módulos del prototipo.
+- La nómina real no se importó ni se subió. Persisten los pendientes de importación, permisos de otros módulos y cálculo de licencias.
+
+## Datos ficticios y estado laboral (pedido posterior al PR #1)
+
+El usuario confirmó que los agentes actualmente presentes en la aplicación son ficticios. Su limpieza queda pendiente para antes de incorporar la nómina real; no ejecutar un borrado en esta etapa ni volver a generar agentes de ejemplo después de limpiarlos. La preparación de esa limpieza deberá contemplar los registros de prueba asociados y evitar afectar datos reales futuros.
+
+Requiere un desplegable en la ficha de personal con dos opciones: ACTIVO en verde e INACTIVO en rojo. Representa si la persona continúa trabajando, incluido el personal temporal. Se debe conservar su historial al cambiar de estado. Las licencias son ausencias y no deben confundirse con inactividad laboral.
+
+Observaciones es texto libre opcional: ya está disponible en el formulario del PR #1 y se guarda en notes. Revisar su visibilidad en la ficha y comprobar persistencia al editar.
+
+Diseño confirmado por el usuario e implementado en el PR #1: dos estados laborales ACTIVO e INACTIVO en formulario/ficha/listado, consulta de inactivos e historial conservada y exclusión de inactivos de la selección para nuevas novedades. La API rechaza nuevas extras, guardias, eventos y licencias para inactivos. Cambiar estado no elimina sus datos ni sus observaciones. Las correcciones de registros históricos existentes conservan el comportamiento administrativo anterior; no habilitan altas nuevas.
+
+## Estado laboral implementado
+
+- Desplegable ACTIVO verde / INACTIVO rojo tanto en alta/edición como directamente en la ficha, según permisos existentes de edición.
+- Inactivo queda para consulta e historial y no habilita nuevas cargas operativas. Puede volver a activarse por un usuario autorizado.
+- Observaciones es un campo opcional de texto libre y se conserva al inactivar/reactivar.
+- La ausencia por licencia se calcula a partir de licencias vigentes, separada de continuidad laboral. Los antiguos estados Licencia y Baja se migran a Activo e Inactivo respectivamente, con copia previa y sin borrar historial.
+- Las ausencias actuales y el contexto de ausencias para el asistente excluyen personal inactivo. El historial sigue consultable.
+- La limpieza de agentes ficticios sigue pendiente. Este cambio no borra datos ni incorpora la nómina real.

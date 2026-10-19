@@ -35,7 +35,8 @@ def _build_system_context(db: Session) -> str:
     employees = db.query(Employee).filter(Employee.status == "Activo").all()
     
     # Active licenses
-    active_licenses = db.query(EmployeeLicense).filter(
+    active_licenses = db.query(EmployeeLicense).join(Employee).filter(
+        Employee.status == "Activo",
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
         EmployeeLicense.status == "Aprobada"
@@ -283,3 +284,4 @@ def generate_document_template(
         "title": f"{doc_type.replace('_', ' ').title()} - {emp.full_name}",
         "markdown_content": template
     }
+

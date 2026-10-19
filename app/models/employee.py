@@ -7,8 +7,8 @@ class Employee(Base):
     __tablename__ = "employees"
 
     id = Column(Integer, primary_key=True, index=True)
-    legajo = Column(String(50), unique=True, index=True, nullable=False)
-    document_number = Column(String(30), unique=True, index=True, nullable=False) # DNI / CUIL / CUIT
+    legajo = Column(String(50), unique=True, index=True, nullable=True)
+    document_number = Column(String(30), unique=True, index=True, nullable=False) # DNI
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     gender = Column(String(30), nullable=True) # Masculino, Femenino, Otro
@@ -39,6 +39,9 @@ class Employee(Base):
     emergency_contact_relationship = Column(String(50), nullable=True)
 
     # Datos Laborales
+    employment_condition = Column(String(30), nullable=True)
+    legal_regime = Column(String(10), nullable=True)
+    recognized_seniority_date = Column(Date, nullable=True)
     job_title = Column(String(100), nullable=False) # Cargo / Puesto
     department = Column(String(100), nullable=False) # Área / Departamento
     manager = Column(String(100), nullable=True) # Jefe directo / Coordinador de Base
@@ -49,7 +52,7 @@ class Employee(Base):
     bank_name = Column(String(50), nullable=True)
     bank_cbu = Column(String(50), nullable=True)
     health_insurance = Column(String(100), nullable=True) # Obra Social / Prepaga
-    status = Column(String(30), default="Activo") # Activo, Licencia, Inactivo / Baja
+    status = Column(String(30), default="Activo") # Estado laboral: Activo o Inactivo
     termination_date = Column(Date, nullable=True) # Fecha de egreso si aplica
     
     # Multimedia & Extras
@@ -68,3 +71,4 @@ class Employee(Base):
     @property
     def full_name(self) -> str:
         return f"{self.last_name}, {self.first_name}"
+

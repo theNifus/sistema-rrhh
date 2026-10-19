@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, extract
+from sqlalchemy.exc import IntegrityError
+from app.identity import normalize_dni
 
 from app.database import get_db
 from app.config import DOCUMENTS_DIR
@@ -59,10 +61,15 @@ def list_employees(
         query = query.filter(Employee.department == department)
     if q:
         search_pattern = f"%{q.strip()}%"
+        try:
+            dni_search = normalize_dni(q)
+        except ValueError:
+            dni_search = q.strip()
         query = query.filter(
             or_(
                 Employee.legajo.ilike(search_pattern),
                 Employee.document_number.ilike(search_pattern),
+                Employee.document_number == dni_search,
                 Employee.first_name.ilike(search_pattern),
                 Employee.last_name.ilike(search_pattern),
                 Employee.job_title.ilike(search_pattern),
@@ -86,18 +93,19 @@ def get_employees_statistics(
 
     total = base_query.count()
     active = base_query.filter(Employee.status == "Activo").count()
-    on_leave = base_query.filter(Employee.status == "Licencia").count()
     inactive = base_query.filter(Employee.status.in_(["Inactivo", "Baja"])).count()
     
     # Check licenses active today
     active_licenses_query = db.query(EmployeeLicense).join(Employee).filter(
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
-        EmployeeLicense.status == "Aprobada"
+        EmployeeLicense.status == "Aprobada",
+        Employee.status == "Activo"
     )
     if base_operativa:
         active_licenses_query = active_licenses_query.filter(Employee.base_operativa == base_operativa)
     active_licenses_today = active_licenses_query.count()
+    on_leave = active_licenses_query.with_entities(EmployeeLicense.employee_id).distinct().count()
 
     # Birthdays in current month
     current_month = today.month
@@ -179,15 +187,19 @@ def create_employee(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
 ):
-    if db.query(Employee).filter(Employee.legajo == employee_in.legajo).first():
+    if employee_in.legajo and db.query(Employee).filter(Employee.legajo == employee_in.legajo).first():
         raise HTTPException(status_code=400, detail="El número de legajo ya está registrado")
     
     if db.query(Employee).filter(Employee.document_number == employee_in.document_number).first():
-        raise HTTPException(status_code=400, detail="El DNI/CUIT ya está registrado")
+        raise HTTPException(status_code=400, detail="El DNI ya está registrado")
 
     employee = Employee(**employee_in.model_dump())
     db.add(employee)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="El DNI o legajo ya está registrado")
     db.refresh(employee)
     
     emp_folder = DOCUMENTS_DIR / str(employee.id)
@@ -208,18 +220,22 @@ def update_employee(
 
     update_data = employee_in.model_dump(exclude_unset=True)
     
-    if "legajo" in update_data and update_data["legajo"] != employee.legajo:
+    if update_data.get("legajo") and update_data["legajo"] != employee.legajo:
         if db.query(Employee).filter(Employee.legajo == update_data["legajo"]).first():
             raise HTTPException(status_code=400, detail="El legajo ya está en uso por otro empleado")
     
     if "document_number" in update_data and update_data["document_number"] != employee.document_number:
         if db.query(Employee).filter(Employee.document_number == update_data["document_number"]).first():
-            raise HTTPException(status_code=400, detail="El DNI/CUIT ya está en uso por otro empleado")
+            raise HTTPException(status_code=400, detail="El DNI ya está en uso por otro agente")
 
     for key, value in update_data.items():
         setattr(employee, key, value)
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="El DNI o legajo ya está registrado")
     db.refresh(employee)
     return employee
 
@@ -270,3 +286,4 @@ def upload_employee_photo(
     db.commit()
 
     return {"photo_path": relative_url, "message": "Foto actualizada exitosamente"}
+

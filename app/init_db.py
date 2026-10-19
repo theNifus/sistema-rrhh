@@ -8,9 +8,12 @@ from app.models.overtime import EmployeeOvertime
 from app.models.event import EmployeeEvent
 from app.models.setting import SystemSetting
 from app.security import get_password_hash
+from app.employee_migration import migrate_employee_identity
+from app.config import DATA_DIR
 
 def init_database():
     Base.metadata.create_all(bind=engine)
+    migrate_employee_identity(DATA_DIR / 'rrhh.db')
 
     db = SessionLocal()
     try:
@@ -204,7 +207,7 @@ def init_database():
                     work_schedule="Guardia 12x36 hs",
                     salary=1250000.0,
                     health_insurance="OSDE",
-                    status="Licencia",
+                    status="Activo",
                     notes="Licencia por examen universitario.",
                 ),
                 # Radioperador / Despachador de Emergencias (Base Central)
@@ -326,3 +329,4 @@ def init_database():
 
     finally:
         db.close()
+

@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 from app.config import DATA_DIR
 from app.security import get_password_hash
+from app.employee_migration import migrate_employee_identity
 
 def run_migration():
     db_path = DATA_DIR / "rrhh.db"
@@ -9,6 +10,7 @@ def run_migration():
         print("Base de datos aún no creada.")
         return
 
+    migrate_employee_identity(db_path)
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
 
@@ -77,3 +79,4 @@ def run_migration():
 
 if __name__ == "__main__":
     run_migration()
+

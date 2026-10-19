@@ -298,7 +298,7 @@ async function loadDashboard() {
                                 <i class="fa-solid fa-user"></i>
                             </div>
                             <div>
-                                <h4 class="font-bold text-slate-800">${lic.employee_name} <span class="text-slate-400 font-normal">(${lic.employee_legajo})</span></h4>
+                                <h4 class="font-bold text-slate-800">${lic.employee_name} <span class="text-slate-400 font-normal">(DNI ${lic.employee_dni || "Sin informar"})</span></h4>
                                 <p class="text-amber-800 text-[11px] font-medium">${lic.license_type} • Hasta el ${formatDate(lic.end_date)}</p>
                             </div>
                         </div>
@@ -349,7 +349,7 @@ async function loadDashboard() {
 async function loadEmployees() {
     try {
         allEmployeesCache = await API.getEmployees({ base_operativa: selectedGlobalBase });
-        renderEmployeesTable(allEmployeesCache);
+        filterEmployeesTable();
     } catch (e) {
         showToast('Error cargando empleados', 'error');
     }
@@ -365,8 +365,11 @@ function filterEmployeesTable() {
         const matchesSearch = !searchVal ||
             emp.first_name.toLowerCase().includes(searchVal) ||
             emp.last_name.toLowerCase().includes(searchVal) ||
-            emp.legajo.toLowerCase().includes(searchVal) ||
+            (emp.legajo || '').toLowerCase().includes(searchVal) ||
             emp.document_number.includes(searchVal) ||
+            emp.document_number === searchVal.replace(/[.\s]/g, '') ||
+            `${emp.last_name} ${emp.first_name}`.toLowerCase().includes(searchVal) ||
+            `${emp.first_name} ${emp.last_name}`.toLowerCase().includes(searchVal) ||
             (emp.job_title && emp.job_title.toLowerCase().includes(searchVal)) ||
             (emp.professional_license_number && emp.professional_license_number.toLowerCase().includes(searchVal));
 
@@ -398,7 +401,6 @@ function renderEmployeesTable(employees) {
     employees.forEach(emp => {
         const statusColors = {
             'Activo': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            'Licencia': 'bg-amber-50 text-amber-700 border-amber-200',
             'Inactivo': 'bg-rose-50 text-rose-700 border-rose-200',
         };
         const statusClass = statusColors[emp.status] || 'bg-slate-100 text-slate-700 border-slate-200';
@@ -416,8 +418,7 @@ function renderEmployeesTable(employees) {
         tbody.innerHTML += `
             <tr class="hover:bg-slate-50/80 transition">
                 <td class="py-3 px-4">
-                    <span class="font-mono font-bold text-slate-800">${emp.legajo}</span>
-                    <span class="block text-[11px] text-slate-400 font-mono">${emp.document_number}</span>
+                    <span class="font-mono font-bold text-slate-800">${emp.document_number}</span>
                 </td>
                 <td class="py-3 px-4">
                     <div class="flex items-center gap-3">
@@ -446,7 +447,7 @@ function renderEmployeesTable(employees) {
                 </td>
                 <td class="py-3 px-4">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusClass}">
-                        ${emp.status}
+                        ${String(emp.status || '').toUpperCase()}
                     </span>
                 </td>
                 <td class="py-3 px-4 text-center">
@@ -480,11 +481,16 @@ async function viewEmployeeDetail(employeeId) {
 
         document.getElementById('detail-full-name').textContent = `${emp.last_name}, ${emp.first_name}`;
         document.getElementById('detail-job-dept').textContent = `${emp.job_title} • ${emp.work_schedule || 'Guardia'}`;
-        document.getElementById('detail-legajo-dni').textContent = `Legajo: ${emp.legajo} • DNI/CUIL: ${emp.document_number}`;
+        document.getElementById('detail-legajo-dni').textContent = `DNI: ${emp.document_number} • Legajo: ${emp.legajo || 'Sin informar'}`;
+        document.getElementById('dg-condition').textContent = employmentConditionLabel(emp.employment_condition);
+        document.getElementById('dg-legal-regime').textContent = emp.legal_regime ? `Ley ${emp.legal_regime}` : 'Sin informar';
+        document.getElementById('dg-seniority').textContent = formatDate(emp.recognized_seniority_date);
+        document.getElementById('dg-department').textContent = emp.department || 'Sin informar';
+        document.getElementById('dg-lic-title').textContent = emp.sector === 'Choferes' ? 'Licencia de conducir' : 'Habilitación / Matrícula';
 
         document.getElementById('detail-sector-badge').textContent = emp.sector || 'Sector General';
         document.getElementById('detail-base-badge').textContent = emp.base_operativa || 'Base Operativa 1';
-        document.getElementById('detail-status-badge').textContent = emp.status;
+        syncEmployeeActivityDetail(emp);
 
         // Avatar
         const avatarImg = document.getElementById('detail-avatar');
@@ -845,7 +851,7 @@ function openEmployeeModal(editData = null) {
         document.getElementById('emp-lic-cat').value = editData.professional_license_category || '';
         document.getElementById('emp-lic-exp').value = editData.professional_license_expiry || '';
 
-        document.getElementById('emp-legajo').value = editData.legajo;
+        document.getElementById('emp-legajo').value = editData.legajo || '';
         document.getElementById('emp-dni').value = editData.document_number;
         document.getElementById('emp-lastname').value = editData.last_name;
         document.getElementById('emp-firstname').value = editData.first_name;
@@ -853,6 +859,13 @@ function openEmployeeModal(editData = null) {
         document.getElementById('emp-gender').value = editData.gender || 'Masculino';
 
         document.getElementById('emp-phone').value = editData.phone || '';
+        document.getElementById('emp-pemail').value = editData.personal_email || '';
+        document.getElementById('emp-address').value = editData.address || '';
+        document.getElementById('emp-notes').value = editData.notes || '';
+        document.getElementById('emp-department').value = editData.department || '';
+        document.getElementById('emp-condition').value = editData.employment_condition || '';
+        document.getElementById('emp-legal-regime').value = editData.legal_regime || '';
+        document.getElementById('emp-seniority').value = editData.recognized_seniority_date || '';
         document.getElementById('emp-wemail').value = editData.work_email || '';
         document.getElementById('emp-jobtitle').value = editData.job_title;
         document.getElementById('emp-schedule').value = editData.work_schedule || 'Guardia 24x48 hs';
@@ -863,11 +876,83 @@ function openEmployeeModal(editData = null) {
         document.getElementById('emp-em-phone').value = editData.emergency_contact_phone || '';
         document.getElementById('emp-em-rel').value = editData.emergency_contact_relationship || '';
     } else {
-        titleEl.textContent = 'Registrar Nuevo Personal';
+        titleEl.textContent = 'Registrar nuevo agente';
         idInput.value = '';
     }
 
+    updateEmployeeLicenseLabels();
+    setEmployeeStatusColor(document.getElementById('emp-status'));
     document.getElementById('employee-form-modal').classList.remove('hidden');
+}
+
+function employmentConditionLabel(value) {
+    return ({PLANTA_PERMANENTE: 'Planta permanente', BECADO: 'Becado',
+        BECA_IRAB: 'Beca/IRAB (contingencia)', ART_48: 'Art. 48 (por guardia)'})[value] || 'Sin informar';
+}
+
+function updateEmployeeLicenseLabels() {
+    const driver = document.getElementById('emp-sector').value === 'Choferes';
+    document.getElementById('emp-lic-title').textContent = driver ? '2. Licencia de conducir' : '2. Habilitación / Matrícula';
+    document.getElementById('emp-lic-number-label').textContent = driver ? 'N° de licencia de conducir' : 'N° de matrícula o habilitación';
+    document.getElementById('emp-lic-expiry-label').textContent = driver ? 'Vencimiento de licencia de conducir' : 'Fecha de vencimiento';
+}
+
+function focusEmployeeSearch() {
+    document.getElementById('employee-search-filter').focus();
+}
+
+function setEmployeeStatusColor(element, status = element.value) {
+    element.classList.toggle('agent-status-active', status === 'Activo');
+    element.classList.toggle('agent-status-inactive', status === 'Inactivo');
+}
+
+function syncEmployeeActivityDetail(employee) {
+    const select = document.getElementById('detail-status-select');
+    select.value = employee.status;
+    setEmployeeStatusColor(select);
+    const badge = document.getElementById('detail-status-badge');
+    badge.textContent = employee.status.toUpperCase();
+    setEmployeeStatusColor(badge, employee.status);
+    for (const selector of ['#tab-licenses button', '#tab-overtime button', '#tab-events button']) {
+        document.querySelectorAll(selector).forEach(button => {
+            button.disabled = employee.status !== 'Activo';
+            button.title = employee.status === 'Activo' ? '' : 'Agente INACTIVO: solo consulta del historial';
+        });
+    }
+}
+
+async function changeCurrentEmployeeStatus() {
+    if (!currentEmployeeDetail) return;
+    const select = document.getElementById('detail-status-select');
+    const employee = currentEmployeeDetail;
+    const previous = employee.status;
+    select.disabled = true;
+    try {
+        const updated = await API.updateEmployee(employee.id, { status: select.value });
+        allEmployeesCache = allEmployeesCache.map(item => item.id === updated.id ? updated : item);
+        if (currentEmployeeDetail?.id === updated.id) {
+            currentEmployeeDetail = updated;
+            syncEmployeeActivityDetail(updated);
+        }
+        filterEmployeesTable();
+        await loadDashboard();
+        showToast(`Agente ${updated.status.toUpperCase()}. Historial conservado.`, 'success');
+    } catch (error) {
+        if (currentEmployeeDetail?.id === employee.id) {
+            select.value = previous;
+            setEmployeeStatusColor(select);
+        }
+        showToast(error.message || 'No se pudo cambiar el estado laboral', 'error');
+    } finally {
+        select.disabled = false;
+    }
+}
+
+function currentEmployeeCanReceiveNovelties() {
+    if (!currentEmployeeDetail) return false;
+    if (currentEmployeeDetail.status === 'Activo') return true;
+    showToast('El agente está INACTIVO. Solo se puede consultar su historial.', 'info');
+    return false;
 }
 
 function closeEmployeeModal() {
@@ -876,8 +961,9 @@ function closeEmployeeModal() {
 
 function editCurrentEmployee() {
     if (!currentEmployeeDetail) return;
+    const employee = currentEmployeeDetail;
     closeEmployeeDetailModal();
-    openEmployeeModal(currentEmployeeDetail);
+    openEmployeeModal(employee);
 }
 
 async function editEmployeeById(id) {
@@ -894,8 +980,8 @@ async function saveEmployeeForm(event) {
 
     const empId = document.getElementById('emp-id').value;
     const data = {
-        legajo: document.getElementById('emp-legajo').value.trim(),
-        document_number: document.getElementById('emp-dni').value.trim(),
+        legajo: document.getElementById('emp-legajo').value.trim() || null,
+        document_number: document.getElementById('emp-dni').value.replace(/[.\s]/g, ''),
         base_operativa: document.getElementById('emp-base').value,
         sector: document.getElementById('emp-sector').value,
         status: document.getElementById('emp-status').value,
@@ -910,9 +996,15 @@ async function saveEmployeeForm(event) {
         gender: document.getElementById('emp-gender').value,
 
         phone: document.getElementById('emp-phone').value.trim() || null,
+        personal_email: document.getElementById('emp-pemail').value.trim() || null,
+        address: document.getElementById('emp-address').value.trim() || null,
+        notes: document.getElementById('emp-notes').value.trim() || null,
+        employment_condition: document.getElementById('emp-condition').value || null,
+        legal_regime: document.getElementById('emp-legal-regime').value || null,
+        recognized_seniority_date: document.getElementById('emp-seniority').value || null,
         work_email: document.getElementById('emp-wemail').value.trim() || null,
         job_title: document.getElementById('emp-jobtitle').value.trim(),
-        department: document.getElementById('emp-sector').value, // auto-sync with sector
+        department: document.getElementById('emp-department').value.trim(),
         hire_date: document.getElementById('emp-hiredate').value || null,
         work_schedule: document.getElementById('emp-schedule').value.trim(),
         salary: parseFloat(document.getElementById('emp-salary').value) || 0.0,
@@ -985,7 +1077,7 @@ async function loadLicenses() {
                 <tr class="hover:bg-slate-50/80 transition">
                     <td class="py-3 px-4 font-semibold text-slate-800">
                         ${lic.employee_name}
-                        <span class="block text-[11px] text-slate-400 font-mono">${lic.employee_legajo}</span>
+                        <span class="block text-[11px] text-slate-400 font-mono">DNI ${lic.employee_dni || "Sin informar"}</span>
                     </td>
                     <td class="py-3 px-4 text-slate-700 font-medium">${lic.license_type}</td>
                     <td class="py-3 px-4 text-slate-600">${formatDate(lic.start_date)} al ${formatDate(lic.end_date)}</td>
@@ -1018,28 +1110,46 @@ async function loadLicenses() {
 
 async function populateEmployeeSelect(selectId, selectedId = null) {
     const select = document.getElementById(selectId);
-    select.innerHTML = '<option value="">-- Seleccionar Personal --</option>';
-
-    if (allEmployeesCache.length === 0) {
-        allEmployeesCache = await API.getEmployees();
+    select.replaceChildren(new Option('Cargando agentes...', ''));
+    select.disabled = true;
+    try {
+        select.employeeOptions = await API.getEmployees({ status: 'Activo' });
+        const search = document.getElementById(`${selectId}-search`);
+        if (search) search.value = '';
+        filterEmployeeSelect(selectId, '', selectedId);
+    } catch (error) {
+        select.replaceChildren(new Option('No se pudieron cargar los agentes', ''));
+        showToast('Error cargando agentes. Cerrá y volvé a abrir el formulario.', 'error');
+    } finally {
+        select.disabled = false;
     }
-
-    allEmployeesCache.forEach(emp => {
-        const isSel = selectedId && selectedId === emp.id ? 'selected' : '';
-        select.innerHTML += `<option value="${emp.id}" ${isSel}>${emp.last_name}, ${emp.first_name} (${emp.sector} - ${emp.base_operativa})</option>`;
-    });
 }
 
-function openLicenseModal() {
-    populateEmployeeSelect('lic-employee-id');
+function filterEmployeeSelect(selectId, query = '', selectedId = null) {
+    const select = document.getElementById(selectId);
+    const selection = selectedId === null ? select.value : String(selectedId);
+    const needle = query.toLowerCase().trim();
+    const dni = needle.replace(/[.\s]/g, '');
+    select.replaceChildren(new Option('-- Seleccionar agente --', ''));
+    for (const emp of select.employeeOptions || []) {
+        const names = `${emp.last_name} ${emp.first_name}`.toLowerCase();
+        if (needle && !names.includes(needle) && !`${emp.first_name} ${emp.last_name}`.toLowerCase().includes(needle)
+            && !emp.document_number.includes(dni) && !(emp.legajo || '').toLowerCase().includes(needle)) continue;
+        const option = new Option(`${emp.last_name}, ${emp.first_name} — DNI ${emp.document_number}`, String(emp.id));
+        option.selected = option.value === selection;
+        select.add(option);
+    }
+}
+
+async function openLicenseModal(selectedId = null) {
     document.getElementById('license-form').reset();
     document.getElementById('license-form-modal').classList.remove('hidden');
+    await populateEmployeeSelect('lic-employee-id', selectedId);
 }
 
 function openLicenseModalForCurrent() {
-    if (!currentEmployeeDetail) return;
-    openLicenseModal();
-    document.getElementById('lic-employee-id').value = currentEmployeeDetail.id;
+    if (!currentEmployeeCanReceiveNovelties()) return;
+    openLicenseModal(currentEmployeeDetail.id);
 }
 
 function closeLicenseModal() {
@@ -1120,7 +1230,7 @@ async function loadOvertime() {
                     <td class="py-3 px-4 font-mono">${formatDate(ot.date)}</td>
                     <td class="py-3 px-4 font-bold text-slate-800">
                         ${ot.employee_name}
-                        <span class="block text-[11px] text-slate-400 font-normal">(${ot.employee_legajo})</span>
+                        <span class="block text-[11px] text-slate-400 font-normal">(DNI ${ot.employee_dni || "Sin informar"})</span>
                     </td>
                     <td class="py-3 px-4 text-slate-600">${ot.employee_department}</td>
                     <td class="py-3 px-4 text-center font-semibold text-slate-700">${ot.hours_50}</td>
@@ -1145,17 +1255,16 @@ async function loadOvertime() {
     }
 }
 
-function openOvertimeModal() {
-    populateEmployeeSelect('ot-employee-id');
+async function openOvertimeModal(selectedId = null) {
     document.getElementById('overtime-form').reset();
     document.getElementById('ot-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('overtime-form-modal').classList.remove('hidden');
+    await populateEmployeeSelect('ot-employee-id', selectedId);
 }
 
 function openOvertimeModalForCurrent() {
-    if (!currentEmployeeDetail) return;
-    openOvertimeModal();
-    document.getElementById('ot-employee-id').value = currentEmployeeDetail.id;
+    if (!currentEmployeeCanReceiveNovelties()) return;
+    openOvertimeModal(currentEmployeeDetail.id);
 }
 
 function closeOvertimeModal() {
@@ -1240,7 +1349,7 @@ async function loadEvents() {
                                 <h4 class="font-bold text-slate-800 text-sm">${ev.title}</h4>
                                 <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${ev.event_type}</span>
                             </div>
-                            <p class="text-[11px] text-blue-700 font-semibold mt-0.5">${ev.employee_name} <span class="text-slate-400 font-normal">(${ev.employee_legajo})</span></p>
+                            <p class="text-[11px] text-blue-700 font-semibold mt-0.5">${ev.employee_name} <span class="text-slate-400 font-normal">(DNI ${ev.employee_dni || "Sin informar"})</span></p>
                             ${ev.description ? `<p class="text-slate-600 mt-1 max-w-2xl">${ev.description}</p>` : ''}
                             <div class="flex items-center gap-4 text-[11px] text-slate-400 mt-2">
                                 <span><i class="fa-regular fa-calendar mr-1"></i> ${formatDate(ev.date)}</span>
@@ -1266,17 +1375,16 @@ async function loadEvents() {
     }
 }
 
-function openEventModal() {
-    populateEmployeeSelect('ev-employee-id');
+async function openEventModal(selectedId = null) {
     document.getElementById('event-form').reset();
     document.getElementById('ev-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('event-form-modal').classList.remove('hidden');
+    await populateEmployeeSelect('ev-employee-id', selectedId);
 }
 
 function openEventModalForCurrent() {
-    if (!currentEmployeeDetail) return;
-    openEventModal();
-    document.getElementById('ev-employee-id').value = currentEmployeeDetail.id;
+    if (!currentEmployeeCanReceiveNovelties()) return;
+    openEventModal(currentEmployeeDetail.id);
 }
 
 function closeEventModal() {
@@ -1341,7 +1449,7 @@ async function loadReportsView() {
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
                     <div>
                         <span class="font-bold text-slate-800">${doc.title}</span>
-                        <p class="text-[11px] text-slate-500">${doc.employee_name} (${doc.employee_legajo}) • Categoría: ${doc.category}</p>
+                        <p class="text-[11px] text-slate-500">${doc.employee_name} (DNI ${doc.employee_dni || "Sin informar"}) • Categoría: ${doc.category}</p>
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="px-2.5 py-0.5 rounded text-[11px] font-bold border ${badgeClass}">${badgeText}</span>
@@ -1737,12 +1845,11 @@ async function deleteUserConfirm(userId, username) {
 
 // ----------------- GLOBAL SEARCH -----------------
 
-function handleGlobalSearch(event) {
+async function handleGlobalSearch(event) {
     const q = event.target.value.trim();
     if (event.key === 'Enter') {
-        navigateTo('employees');
         document.getElementById('employee-search-filter').value = q;
-        filterEmployeesTable();
+        await navigateTo('employees');
     }
 }
 
@@ -1760,3 +1867,4 @@ function formatDate(dateStr) {
         return dateStr;
     }
 }
+

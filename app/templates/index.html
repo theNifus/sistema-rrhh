@@ -358,10 +358,11 @@
                                 <i class="fa-solid fa-file-excel"></i>
                                 <span>Exportar Excel</span>
                             </button>
-                            <button onclick="openEmployeeModal()" class="admin-operator-only px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 shadow-sm">
+                            <button onclick="openEmployeeModal()" aria-label="Nuevo agente" class="admin-operator-only px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 shadow-sm">
                                 <i class="fa-solid fa-user-plus"></i>
-                                <span>Nuevo Personal</span>
+                                <span>Nuevo agente</span>
                             </button>
+                            <button type="button" onclick="focusEmployeeSearch()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold">Consultar / buscar agente</button>
                         </div>
                     </div>
 
@@ -370,7 +371,7 @@
                         <div class="flex-1 w-full flex items-center gap-2">
                             <div class="relative w-full">
                                 <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                <input type="text" id="employee-search-filter" oninput="filterEmployeesTable()" placeholder="Buscar por nombre, legajo, DNI, matrícula o cargo..."
+                                <input type="search" id="employee-search-filter" aria-label="Buscar agente" oninput="filterEmployeesTable()" placeholder="Buscar por DNI, apellido, nombre o legajo..."
                                     class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             </div>
                         </div>
@@ -384,6 +385,8 @@
                                 <option value="Radioperadores">Radioperadores / Despacho</option>
                                 <option value="RRHH">Recursos Humanos</option>
                                 <option value="Administración">Administración</option>
+                                <option value="Maestranza">Maestranza</option>
+                                <option value="Técnicos">Técnicos</option>
                             </select>
                             <!-- Base filter -->
                             <select id="employee-base-filter" onchange="filterEmployeesTable()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium">
@@ -395,7 +398,6 @@
                             <select id="employee-status-filter" onchange="filterEmployeesTable()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
                                 <option value="">Todos los Estados</option>
                                 <option value="Activo">Activos</option>
-                                <option value="Licencia">En Licencia</option>
                                 <option value="Inactivo">Inactivos / Baja</option>
                             </select>
                         </div>
@@ -407,7 +409,7 @@
                             <table class="w-full text-left text-xs text-slate-600">
                                 <thead class="bg-slate-100 text-slate-700 font-semibold uppercase text-[11px] border-b border-slate-200">
                                     <tr>
-                                        <th class="py-3 px-4">Legajo / DNI</th>
+                                        <th class="py-3 px-4">DNI</th>
                                         <th class="py-3 px-4">Personal</th>
                                         <th class="py-3 px-4">Sector & Base</th>
                                         <th class="py-3 px-4">Puesto / Guardia</th>
@@ -862,7 +864,13 @@
                             <span id="detail-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Activo</span>
                         </div>
                         <p id="detail-job-dept" class="text-xs text-blue-200 mt-0.5">Puesto • Turno</p>
-                        <p id="detail-legajo-dni" class="text-xs text-slate-400 font-mono mt-0.5">Legajo: LEG-000 • DNI: 00000000</p>
+                        <p id="detail-legajo-dni" class="text-xs text-slate-400 font-mono mt-0.5">DNI: —</p>
+                        <label class="admin-operator-only block mt-2 text-xs" for="detail-status-select">Estado laboral
+                            <select id="detail-status-select" onchange="changeCurrentEmployeeStatus()" class="ml-2 px-3 py-1 rounded-lg font-semibold border">
+                                <option value="Activo">ACTIVO</option>
+                                <option value="Inactivo">INACTIVO</option>
+                            </select>
+                        </label>
                     </div>
                 </div>
                 <button onclick="closeEmployeeDetailModal()" class="text-slate-400 hover:text-white p-2 text-lg">
@@ -903,7 +911,7 @@
                                 <i class="fa-solid fa-id-card-clip"></i>
                             </div>
                             <div>
-                                <h5 class="font-bold text-slate-800">Habilitación / Matrícula / Carnet de Conducir</h5>
+                                <h5 id="dg-lic-title" class="font-bold text-slate-800">Habilitación / Matrícula</h5>
                                 <p class="text-slate-600 mt-0.5"><strong class="text-slate-500">N° / Categoría:</strong> <span id="dg-lic-num">--</span> (<span id="dg-lic-cat">--</span>)</p>
                             </div>
                         </div>
@@ -939,6 +947,10 @@
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
                         <h4 class="font-bold text-slate-800 uppercase text-[11px] pb-1 border-b border-slate-200">Condiciones Laborales</h4>
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div><strong class="text-slate-500 block">Situación de revista:</strong> <span id="dg-condition">--</span></div>
+                            <div><strong class="text-slate-500 block">Régimen legal:</strong> <span id="dg-legal-regime">--</span></div>
+                            <div><strong class="text-slate-500 block">Antigüedad reconocida desde:</strong> <span id="dg-seniority">--</span></div>
+                            <div><strong class="text-slate-500 block">Dependencia:</strong> <span id="dg-department">--</span></div>
                             <div><strong class="text-slate-500 block">Base Operativa:</strong> <span id="dg-base" class="font-bold text-blue-700">--</span></div>
                             <div><strong class="text-slate-500 block">Sector:</strong> <span id="dg-sector" class="font-bold text-blue-700">--</span></div>
                             <div><strong class="text-slate-500 block">Fecha Ingreso:</strong> <span id="dg-hire">--</span></div>
@@ -1083,21 +1095,22 @@
                         </div>
                         <div>
                             <label class="block font-semibold text-slate-600 mb-1">Sector *</label>
-                            <select id="emp-sector" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-medium">
+                            <select id="emp-sector" required onchange="updateEmployeeLicenseLabels()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-medium">
                                 <option value="Choferes">Choferes / Móviles</option>
                                 <option value="Médicos">Médicos</option>
                                 <option value="Enfermeros">Enfermeros</option>
                                 <option value="Radioperadores">Radioperadores / Despacho</option>
                                 <option value="RRHH">Recursos Humanos</option>
                                 <option value="Administración">Administración</option>
+                                <option value="Maestranza">Maestranza</option>
+                                <option value="Técnicos">Técnicos</option>
                             </select>
                         </div>
                         <div>
                             <label class="block font-semibold text-slate-600 mb-1">Estado</label>
-                            <select id="emp-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                                <option value="Activo">Activo</option>
-                                <option value="Licencia">Licencia</option>
-                                <option value="Inactivo">Inactivo / Baja</option>
+                            <select id="emp-status" onchange="setEmployeeStatusColor(this)" class="w-full px-3 py-2 border rounded-lg font-semibold">
+                                <option value="Activo">ACTIVO</option>
+                                <option value="Inactivo">INACTIVO</option>
                             </select>
                         </div>
                     </div>
@@ -1105,10 +1118,10 @@
 
                 <!-- 2. Habilitación Profesional / Carnet de Conducir -->
                 <div>
-                    <h4 class="font-bold text-slate-800 uppercase text-[11px] mb-3 pb-1 border-b border-slate-200 text-blue-600">2. Matrícula Profesional / Carnet Habilitante</h4>
+                    <h4 id="emp-lic-title" class="font-bold text-slate-800 uppercase text-[11px] mb-3 pb-1 border-b border-slate-200 text-blue-600">2. Habilitación / Matrícula</h4>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div>
-                            <label class="block font-semibold text-slate-600 mb-1">N° Matrícula o Carnet</label>
+                            <label id="emp-lic-number-label" for="emp-lic-num" class="block font-semibold text-slate-600 mb-1">N° Matrícula o Carnet</label>
                             <input type="text" id="emp-lic-num" placeholder="ej. MN 123456 o LIC-D3-9821" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                         </div>
                         <div>
@@ -1116,7 +1129,7 @@
                             <input type="text" id="emp-lic-cat" placeholder="ej. D3 (Emergencias) / Emergentología" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                         </div>
                         <div>
-                            <label class="block font-semibold text-slate-600 mb-1">Fecha de Vencimiento</label>
+                            <label id="emp-lic-expiry-label" for="emp-lic-exp" class="block font-semibold text-slate-600 mb-1">Fecha de vencimiento</label>
                             <input type="date" id="emp-lic-exp" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                         </div>
                     </div>
@@ -1127,12 +1140,12 @@
                     <h4 class="font-bold text-slate-800 uppercase text-[11px] mb-3 pb-1 border-b border-slate-200 text-blue-600">3. Identificación y Datos Personales</h4>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div>
-                            <label class="block font-semibold text-slate-600 mb-1">N° de Legajo *</label>
-                            <input type="text" id="emp-legajo" required placeholder="ej. CHF-102" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                            <label for="emp-legajo" class="block font-semibold text-slate-600 mb-1">Legajo (opcional, modificable)</label>
+                            <input type="text" id="emp-legajo" maxlength="50" placeholder="Legajo informado en el recibo" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                         </div>
                         <div>
-                            <label class="block font-semibold text-slate-600 mb-1">DNI / CUIL / CUIT *</label>
-                            <input type="text" id="emp-dni" required placeholder="ej. 35123456" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                            <label for="emp-dni" class="block font-semibold text-slate-600 mb-1">DNI — identificación principal *</label>
+                            <input type="text" id="emp-dni" required inputmode="numeric" pattern="[0-9. ]{7,12}" placeholder="ej. 35123456" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                         </div>
                         <div>
                             <label class="block font-semibold text-slate-600 mb-1">Fecha de Nacimiento</label>
@@ -1161,6 +1174,41 @@
                 <div>
                     <h4 class="font-bold text-slate-800 uppercase text-[11px] mb-3 pb-1 border-b border-slate-200 text-blue-600">4. Contacto y Condiciones Laborales</h4>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label for="emp-condition" class="block font-semibold text-slate-600 mb-1">Situación de revista</label>
+                            <select id="emp-condition" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                                <option value="">Sin informar</option>
+                                <option value="PLANTA_PERMANENTE">Planta permanente</option>
+                                <option value="BECADO">Becado</option>
+                                <option value="BECA_IRAB">Beca/IRAB (contingencia)</option>
+                                <option value="ART_48">Art. 48 (por guardia)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="emp-legal-regime" class="block font-semibold text-slate-600 mb-1">Régimen legal</label>
+                            <select id="emp-legal-regime" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                                <option value="">Sin informar / no aplica</option>
+                                <option value="10430">Ley 10.430</option>
+                                <option value="10471">Ley 10.471</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="emp-seniority" class="block font-semibold text-slate-600 mb-1">Antigüedad reconocida desde</label>
+                            <input type="date" id="emp-seniority" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                            <p class="mt-1 text-slate-500">Según recibo de sueldo. Dejar vacío si falta el dato.</p>
+                        </div>
+                        <div>
+                            <label for="emp-department" class="block font-semibold text-slate-600 mb-1">Dependencia *</label>
+                            <input type="text" id="emp-department" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="emp-pemail" class="block font-semibold text-slate-600 mb-1">Email personal</label>
+                            <input type="email" id="emp-pemail" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="emp-address" class="block font-semibold text-slate-600 mb-1">Domicilio</label>
+                            <input type="text" id="emp-address" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                        </div>
                         <div>
                             <label class="block font-semibold text-slate-600 mb-1">Teléfono</label>
                             <input type="text" id="emp-phone" placeholder="+54 9 11 ..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
@@ -1198,6 +1246,10 @@
                             <input type="text" id="emp-em-rel" placeholder="ej. Cónyuge" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                         </div>
                     </div>
+                    <div class="mt-3">
+                        <label for="emp-notes" class="block font-semibold text-slate-600 mb-1">Observaciones</label>
+                        <textarea id="emp-notes" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></textarea>
+                    </div>
                 </div>
 
                 <div class="pt-4 border-t border-slate-200 flex justify-end gap-2">
@@ -1218,6 +1270,7 @@
             <form id="license-form" onsubmit="saveLicenseForm(event)" class="p-5 space-y-4 text-xs">
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Personal *</label>
+                    <input type="search" id="lic-employee-id-search" aria-label="Buscar agente por nombre o DNI" placeholder="Buscar agente por nombre o DNI" oninput="filterEmployeeSelect('lic-employee-id', this.value)" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                     <select id="lic-employee-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></select>
                 </div>
                 <div>
@@ -1267,6 +1320,7 @@
             <form id="overtime-form" onsubmit="saveOvertimeForm(event)" class="p-5 space-y-4 text-xs">
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Personal *</label>
+                    <input type="search" id="ot-employee-id-search" aria-label="Buscar agente por nombre o DNI" placeholder="Buscar agente por nombre o DNI" oninput="filterEmployeeSelect('ot-employee-id', this.value)" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                     <select id="ot-employee-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></select>
                 </div>
                 <div>
@@ -1313,6 +1367,7 @@
             <form id="event-form" onsubmit="saveEventForm(event)" class="p-5 space-y-4 text-xs">
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Personal *</label>
+                    <input type="search" id="ev-employee-id-search" aria-label="Buscar agente por nombre o DNI" placeholder="Buscar agente por nombre o DNI" oninput="filterEmployeeSelect('ev-employee-id', this.value)" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                     <select id="ev-employee-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></select>
                 </div>
                 <div>
@@ -1456,3 +1511,4 @@
     <script src="/static/js/app.js"></script>
 </body>
 </html>
+
