@@ -89,7 +89,7 @@ def create_license(
     approved_by: Optional[str] = Form(None),
     certificate_file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
@@ -141,7 +141,7 @@ def update_license(
     license_id: int,
     license_in: LicenseUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     lic = db.query(EmployeeLicense).filter(EmployeeLicense.id == license_id).first()
     if not lic:
@@ -162,7 +162,7 @@ def update_license(
 def delete_license(
     license_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
 ):
     lic = db.query(EmployeeLicense).filter(EmployeeLicense.id == license_id).first()
     if not lic:

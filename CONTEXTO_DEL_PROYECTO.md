@@ -155,3 +155,11 @@ Diseño confirmado por el usuario e implementado en el PR #1: dos estados labora
 ## Integración vigente
 
 El 19/10/2026 el usuario solicitó integrar los cambios para verlos. El PR #1 quedó integrado en main. Los requisitos y funcionalidades implementadas en los apartados anteriores ya forman parte de la rama principal; las referencias a la rama codex/gestion-agentes-dni identifican su desarrollo histórico. La revisión visual se realiza localmente con agentes ficticios. La limpieza y la carga de nómina real siguen pendientes.
+
+## Licencias desde ficha del agente
+
+Por solicitud del usuario del 19/10/2026, al abrir una licencia desde la ficha se muestra el nombre y DNI como texto fijo, sin buscador ni selector para cambiar agente. El identificador se captura al abrir y se conserva para el guardado, sin depender del selector oculto. Desde la pantalla general de licencias se mantiene buscador y selección de agente activo.
+
+Los tipos visibles para nuevas cargas y filtro general se reducen a Licencia Anual, Licencia Médica y Licencia STRESS. Se conservan los valores internos anteriores de anual y médica para no alterar los registros históricos ni sus filtros. No se añaden reglas de cálculo o elegibilidad en este ajuste de formulario.
+
+Se corrigió el permiso de RRHH para registrar y gestionar licencias, coherente con las tareas de oficina definidas. Continúa el rechazo de cargas nuevas para inactivos.

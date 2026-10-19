@@ -56,3 +56,12 @@ def test_leave_is_an_absence_not_an_employment_state(api):
         assert 'Prueba, Ana' not in context
     finally:
         sessions.close()
+
+
+def test_rrhh_can_register_leave_for_the_selected_active_agent(api):
+    client, _ = api
+    key = client.post('/api/employees', json=agent()).json()['id']
+    response = client.post('/api/licenses', data={'employee_id':key,
+        'license_type':'Médica / Enfermedad', 'start_date':'2026-10-19', 'end_date':'2026-10-19'})
+    assert response.status_code == 200, response.text
+    assert response.json()['employee_id'] == key

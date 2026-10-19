@@ -433,7 +433,7 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <h2 class="text-xl font-bold text-slate-800">Licencias y Ausencias</h2>
-                            <p class="text-xs text-slate-500">Vacaciones, licencias médicas con certificado, días de estudio y permisos</p>
+                            <p class="text-xs text-slate-500">Licencia anual, médica y STRESS</p>
                         </div>
                         <div class="flex items-center gap-2.5">
                             <button onclick="exportLicensesExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 shadow-sm">
@@ -451,12 +451,9 @@
                     <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center">
                         <select id="license-filter-type" onchange="loadLicenses()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
                             <option value="">Todos los Tipos</option>
-                            <option value="Vacaciones">Vacaciones</option>
-                            <option value="Médica / Enfermedad">Médica / Enfermedad</option>
-                            <option value="Estudio / Examen">Estudio / Examen</option>
-                            <option value="Maternidad / Paternidad">Maternidad / Paternidad</option>
-                            <option value="Duelo">Duelo</option>
-                            <option value="Asuntos Particulares">Asuntos Particulares</option>
+                            <option value="Vacaciones">Licencia Anual</option>
+                            <option value="Médica / Enfermedad">Licencia Médica</option>
+                            <option value="STRESS">Licencia STRESS</option>
                         </select>
                         <select id="license-filter-status" onchange="loadLicenses()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
                             <option value="">Todos los Estados</option>
@@ -1268,7 +1265,11 @@
                 <button onclick="closeLicenseModal()" class="text-amber-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="license-form" onsubmit="saveLicenseForm(event)" class="p-5 space-y-4 text-xs">
-                <div>
+                <div id="lic-fixed-employee-box" class="hidden">
+                    <span class="block font-semibold text-slate-600 mb-1">Agente</span>
+                    <p id="lic-fixed-employee" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold"></p>
+                </div>
+                <div id="lic-employee-picker">
                     <label class="block font-semibold text-slate-600 mb-1">Personal *</label>
                     <input type="search" id="lic-employee-id-search" aria-label="Buscar agente por nombre o DNI" placeholder="Buscar agente por nombre o DNI" oninput="filterEmployeeSelect('lic-employee-id', this.value)" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                     <select id="lic-employee-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></select>
@@ -1276,12 +1277,9 @@
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Tipo de Licencia *</label>
                     <select id="lic-type" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                        <option value="Vacaciones">Vacaciones Ordinarias</option>
-                        <option value="Médica / Enfermedad">Médica / Enfermedad</option>
-                        <option value="Estudio / Examen">Estudio / Examen</option>
-                        <option value="Maternidad / Paternidad">Maternidad / Paternidad</option>
-                        <option value="Duelo">Duelo Familiar</option>
-                        <option value="Asuntos Particulares">Asuntos Particulares</option>
+                        <option value="Vacaciones">Licencia Anual</option>
+                        <option value="Médica / Enfermedad">Licencia Médica</option>
+                        <option value="STRESS">Licencia STRESS</option>
                     </select>
                 </div>
                 <div class="grid grid-cols-2 gap-3">

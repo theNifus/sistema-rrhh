@@ -185,3 +185,12 @@ El usuario confirmó que INACTIVO conserva sus datos, pero no habilita a trabaja
 A pedido del usuario se integró el [PR #1](https://github.com/theNifus/sistema-rrhh/pull/1) en main mediante el commit db862c870f52a090774e1d7196ac701d4a33790d. Antes de integrar se repitieron las 20 pruebas (aprobadas) y se cotejaron por SHA los 27 archivos del cambio con la copia local probada. Se prepara la visualización local para el usuario; no se instala todavía en la oficina ni se elimina la base ficticia.
 
 **Estado vigente:** funcionalidades del PR #1 disponibles en main. Próximos pendientes: revisar la interfaz con el usuario, limpiar datos de ejemplo cuando corresponda, importar nómina validada y completar reglas de anual/STRESS. Los apartados anteriores que indican integración pendiente son registros históricos previos a este paso.
+
+### 19/10/2026 — formulario de licencias según contexto
+
+- Desde ficha de agente: nombre y DNI fijos, sin buscador ni selector de agente. El guardado utiliza el ID capturado al abrir la ficha/formulario.
+- Desde pantalla general: se mantienen buscador y selector de agentes activos.
+- Nuevas opciones y filtro general reducidos a Licencia Anual, Licencia Médica y Licencia STRESS. Compatibilidad de valores internos e historial conservada; etiquetas anteriores de anual/médica se presentan con el nuevo nombre.
+- Corregido permiso de RRHH para registrar/editar/eliminar licencias, que el formulario ofrecía pero el servidor rechazaba. No se modifican cálculos, saldos ni reglas legales en este cambio.
+- Validación: 21 pruebas API/migración/exportaciones aprobadas y recorrido real en Chrome ampliado. Se comprobó que el ID de la ficha se usa incluso al alterar el select oculto, que se recupera la selección al abrir el formulario general, los tres tipos visibles y registro efectivo con RRHH. Sintaxis JS y diff sin errores; revisión de código sin hallazgos accionables.
+- Ajuste disponible en la copia local y guardado en main para continuidad del trabajo integrado. Nómina real y limpieza de datos ficticios continúan pendientes.

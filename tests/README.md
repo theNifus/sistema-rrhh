@@ -39,3 +39,7 @@ No se importan automáticamente los 95 agentes del Excel. Sigue pendiente coteja
 La suite también verifica que INACTIVO conserve observaciones e historial y rechace nuevas extras/eventos/licencias. Las licencias vigentes no cambian la condición ACTIVO del agente. La migración adapta Licencia y Baja a los dos estados laborales sin borrar datos.
 
 El recorrido de navegador comprueba los colores verde/rojo, cambio de estado desde la ficha y que los inactivos no estén en el selector de nuevas extras. La limpieza de datos ficticios no se ejecuta como parte de este cambio.
+
+## Licencias por contexto
+
+El recorrido de navegador también verifica que desde la ficha no se pueda cambiar de agente y que el ID capturado se use al guardar aunque se altere el selector oculto. Comprueba las tres opciones de tipo de licencia y que el buscador y el selector reaparezcan al abrir desde la pantalla general. La API verifica carga efectiva de licencias por RRHH.

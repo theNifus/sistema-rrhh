@@ -2,6 +2,7 @@
 
 let currentView = 'dashboard';
 let currentEmployeeDetail = null;
+let licenseFormEmployeeId = null;
 let allEmployeesCache = [];
 let geminiChatHistory = [];
 let selectedGlobalBase = '';
@@ -299,7 +300,7 @@ async function loadDashboard() {
                             </div>
                             <div>
                                 <h4 class="font-bold text-slate-800">${lic.employee_name} <span class="text-slate-400 font-normal">(DNI ${lic.employee_dni || "Sin informar"})</span></h4>
-                                <p class="text-amber-800 text-[11px] font-medium">${lic.license_type} • Hasta el ${formatDate(lic.end_date)}</p>
+                                <p class="text-amber-800 text-[11px] font-medium">${licenseTypeLabel(lic.license_type)} • Hasta el ${formatDate(lic.end_date)}</p>
                             </div>
                         </div>
                         <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">${lic.days_count} días</span>
@@ -711,7 +712,7 @@ async function loadEmployeeLicensesList(employeeId) {
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="font-bold text-slate-800">${lic.license_type}</span>
+                            <span class="font-bold text-slate-800">${licenseTypeLabel(lic.license_type)}</span>
                             <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700">${lic.status}</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">
@@ -1079,7 +1080,7 @@ async function loadLicenses() {
                         ${lic.employee_name}
                         <span class="block text-[11px] text-slate-400 font-mono">DNI ${lic.employee_dni || "Sin informar"}</span>
                     </td>
-                    <td class="py-3 px-4 text-slate-700 font-medium">${lic.license_type}</td>
+                    <td class="py-3 px-4 text-slate-700 font-medium">${licenseTypeLabel(lic.license_type)}</td>
                     <td class="py-3 px-4 text-slate-600">${formatDate(lic.start_date)} al ${formatDate(lic.end_date)}</td>
                     <td class="py-3 px-4 font-bold text-slate-700">${lic.days_count} d</td>
                     <td class="py-3 px-4 text-slate-600 italic max-w-xs truncate">${lic.reason || '--'}</td>
@@ -1141,26 +1142,46 @@ function filterEmployeeSelect(selectId, query = '', selectedId = null) {
     }
 }
 
-async function openLicenseModal(selectedId = null) {
+async function openLicenseModal(employee = null) {
     document.getElementById('license-form').reset();
+    const locked = employee !== null;
+    licenseFormEmployeeId = locked ? employee.id : null;
+    document.getElementById('lic-employee-picker').classList.toggle('hidden', locked);
+    document.getElementById('lic-fixed-employee-box').classList.toggle('hidden', !locked);
+    const select = document.getElementById('lic-employee-id');
+    select.required = !locked;
+    if (locked) {
+        const label = `${employee.last_name}, ${employee.first_name} — DNI ${employee.document_number}`;
+        document.getElementById('lic-fixed-employee').textContent = label;
+        select.replaceChildren(new Option(label, String(employee.id)));
+        select.value = String(employee.id);
+        select.disabled = true;
+    } else {
+        document.getElementById('lic-fixed-employee').textContent = '';
+    }
     document.getElementById('license-form-modal').classList.remove('hidden');
-    await populateEmployeeSelect('lic-employee-id', selectedId);
+    if (!locked) await populateEmployeeSelect('lic-employee-id');
 }
 
 function openLicenseModalForCurrent() {
     if (!currentEmployeeCanReceiveNovelties()) return;
-    openLicenseModal(currentEmployeeDetail.id);
+    openLicenseModal(currentEmployeeDetail);
 }
 
 function closeLicenseModal() {
     document.getElementById('license-form-modal').classList.add('hidden');
+    licenseFormEmployeeId = null;
 }
 
 async function saveLicenseForm(event) {
     event.preventDefault();
-
+    const employeeId = licenseFormEmployeeId || document.getElementById('lic-employee-id').value;
+    if (!employeeId) {
+        showToast('Seleccioná un agente para registrar la licencia.', 'info');
+        return;
+    }
     const formData = new FormData();
-    formData.append('employee_id', document.getElementById('lic-employee-id').value);
+    formData.append('employee_id', employeeId);
     formData.append('license_type', document.getElementById('lic-type').value);
     formData.append('start_date', document.getElementById('lic-start-date').value);
     formData.append('end_date', document.getElementById('lic-end-date').value);
@@ -1854,6 +1875,11 @@ async function handleGlobalSearch(event) {
 }
 
 // ----------------- UTILS -----------------
+
+function licenseTypeLabel(type) {
+    return ({ 'Vacaciones': 'Licencia Anual', 'Médica / Enfermedad': 'Licencia Médica',
+        'STRESS': 'Licencia STRESS' })[type] || type;
+}
 
 function formatDate(dateStr) {
     if (!dateStr) return '--';
