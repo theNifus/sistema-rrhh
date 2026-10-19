@@ -157,3 +157,11 @@ Cuando abras este repositorio en otra computadora:
 ### 19/10/2026 — publicación para revisión
 
 Por elección del usuario se publicó la rama codex/gestion-agentes-dni y se abrió el [Pull Request #1](https://github.com/theNifus/sistema-rrhh/pull/1) contra main. No se integró ni desplegó. Los 24 archivos iniciales se cotejaron por SHA con la copia local y la base binaria del repositorio se conservó intacta. Antes de publicar se repitió la suite: 13 pruebas aprobadas, con avisos de deprecación ya registrados.
+
+### 19/10/2026 — solicitud de estado activo/inactivo y limpieza futura
+
+- El usuario confirma que los agentes actuales son ficticios. Se registra su limpieza futura antes de la importación real; no se borraron registros.
+- Solicita desplegable ACTIVO (verde) / INACTIVO (rojo) para continuidad laboral del agente, incluido temporal, conservando el historial.
+- Inspección: el prototipo ofrece Activo, Licencia e Inactivo/Baja. Debe separarse ausencia por licencia del estado laboral. Adaptación funcional aún pendiente.
+- Observaciones ya está en el formulario de alta/edición del PR #1, persiste en notes y se muestra en la ficha; se prevé verificarlo con el cambio de estados.
+- Registrado diseño acotado en CONTEXTO_DEL_PROYECTO.md; pendiente de confirmación antes de implementar. Estos cambios son documentales y no eliminan agentes ni modifican estados.
