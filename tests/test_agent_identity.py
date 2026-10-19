@@ -86,3 +86,28 @@ def test_reports_identify_agents_by_dni_without_legajo(api):
         rows = list(sheet.values)
         index = rows[0].index('DNI')
         assert rows[1][index] == '30123456'
+
+
+def test_overtime_export_uses_total_without_pay_rates(api):
+    client, _ = api
+    key = client.post('/api/employees', json=agent()).json()['id']
+    client.post('/api/overtime', json={'employee_id':key, 'date':'2026-10-19',
+        'hours_50':2, 'hours_100':3, 'reason':'Cobertura'})
+    response = client.get('/api/reports/excel/overtime', params={'period':'2026-10'})
+    assert response.status_code == 200
+    rows = list(load_workbook(BytesIO(response.content)).active.values)
+    assert rows[0][-2:] == ('Horas', 'Observaciones')
+    assert rows[1][-2:] == (5, 'Cobertura')
+    assert not any('%' in str(cell) for cell in rows[0])
+
+
+def test_html_versions_static_assets_and_disables_cache(api):
+    import hashlib
+    from pathlib import Path
+    client, _ = api
+    from main import read_root
+    response = read_root()
+    assert response.headers['cache-control'] == 'no-store'
+    source = Path('app/static/js/app.js').read_bytes()
+    version = hashlib.sha256(source).hexdigest()[:16]
+    assert f'/static/js/app.js?v={version}' in response.body.decode('utf-8')

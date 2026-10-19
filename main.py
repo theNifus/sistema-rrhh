@@ -1,4 +1,6 @@
 import os
+import hashlib
+import re
 import sys
 import socket
 import webbrowser
@@ -67,7 +69,17 @@ def read_root():
     index_file = templates_dir / "index.html"
     if index_file.exists():
         with open(index_file, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
+            html = f.read()
+        # A changed asset gets a new URL, avoiding mixed old JS and new forms.
+        def version_asset(match):
+            url = match.group(1)
+            asset = static_dir / url.removeprefix('/static/')
+            if not asset.is_file():
+                return match.group(0)
+            version = hashlib.sha256(asset.read_bytes()).hexdigest()[:16]
+            return f'"{url}?v={version}"'
+        html = re.sub(r'"(/static/[^"?]+)"', version_asset, html)
+        return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})
     return HTMLResponse("<h1>Sistema RRHH inicializando...</h1>")
 
 def get_local_ip():
@@ -109,3 +121,4 @@ if __name__ == "__main__":
 
     # Escucha en 0.0.0.0 para que otras PCs de la red local u oficinas puedan ingresar
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=False)
+

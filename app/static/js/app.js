@@ -5,7 +5,6 @@ let currentEmployeeDetail = null;
 let licenseFormEmployeeId = null;
 let allEmployeesCache = [];
 let geminiChatHistory = [];
-let selectedGlobalBase = '';
 
 document.addEventListener('DOMContentLoaded', async () => {
     // Check session
@@ -123,11 +122,6 @@ async function initApp() {
     await navigateTo('dashboard');
 }
 
-function handleGlobalBaseChange() {
-    selectedGlobalBase = document.getElementById('global-base-selector').value;
-    navigateTo(currentView);
-}
-
 // ----------------- NAVIGATION -----------------
 
 async function navigateTo(viewName) {
@@ -207,7 +201,7 @@ function showToast(message, type = 'info') {
 
 async function loadDashboard() {
     try {
-        const stats = await API.getEmployeeStats(selectedGlobalBase);
+        const stats = await API.getEmployeeStats();
         const activeLeaves = await API.getActiveLicensesToday();
 
         const today = new Date();
@@ -349,7 +343,7 @@ async function loadDashboard() {
 
 async function loadEmployees() {
     try {
-        allEmployeesCache = await API.getEmployees({ base_operativa: selectedGlobalBase });
+        allEmployeesCache = await API.getEmployees();
         filterEmployeesTable();
     } catch (e) {
         showToast('Error cargando empleados', 'error');
@@ -757,8 +751,7 @@ async function loadEmployeeOvertimesList(employeeId) {
                         <span class="text-slate-500 ml-2">${ot.reason || 'Guardia / Servicio'}</span>
                     </div>
                     <div class="flex items-center gap-3">
-                        <span class="font-bold text-blue-600">${ot.total_hours} hs (50%: ${ot.hours_50}h | 100%: ${ot.hours_100}h)</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">${ot.status}</span>
+                        <span class="font-bold text-blue-600">${ot.total_hours} hs</span>
                     </div>
                 </div>
             `;
@@ -1227,15 +1220,13 @@ async function loadOvertime() {
             API.getOvertimeSummary(period)
         ]);
 
-        document.getElementById('ot-sum-50').textContent = `${summary.total_period_hours_50} hs`;
-        document.getElementById('ot-sum-100').textContent = `${summary.total_period_hours_100} hs`;
         document.getElementById('ot-sum-total').textContent = `${summary.total_period_hours} hs`;
 
         const tbody = document.getElementById('overtime-table-body');
         tbody.innerHTML = '';
 
         if (overtimes.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-slate-400 text-xs">No hay registros de horas extras para el período seleccionado</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400 text-xs">No hay registros de horas extras para el período seleccionado</td></tr>';
             return;
         }
 
@@ -1254,13 +1245,8 @@ async function loadOvertime() {
                         <span class="block text-[11px] text-slate-400 font-normal">(DNI ${ot.employee_dni || "Sin informar"})</span>
                     </td>
                     <td class="py-3 px-4 text-slate-600">${ot.employee_department}</td>
-                    <td class="py-3 px-4 text-center font-semibold text-slate-700">${ot.hours_50}</td>
-                    <td class="py-3 px-4 text-center font-semibold text-slate-700">${ot.hours_100}</td>
                     <td class="py-3 px-4 text-center font-extrabold text-blue-700">${ot.total_hours} hs</td>
                     <td class="py-3 px-4 text-slate-600 italic max-w-xs truncate">${ot.reason || '--'}</td>
-                    <td class="py-3 px-4">
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusClass}">${ot.status}</span>
-                    </td>
                     <td class="py-3 px-4 text-center">
                         ${isOperator ? `
                         <button onclick="deleteOvertimeConfirm(${ot.id})" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded transition" title="Eliminar">
@@ -1276,32 +1262,49 @@ async function loadOvertime() {
     }
 }
 
-async function openOvertimeModal(selectedId = null) {
+let otFormEmployeeId = null;
+async function openOvertimeModal(employee = null) {
     document.getElementById('overtime-form').reset();
     document.getElementById('ot-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('overtime-form-modal').classList.remove('hidden');
-    await populateEmployeeSelect('ot-employee-id', selectedId);
+    otFormEmployeeId = employee ? employee.id : null;
+    const picker = document.getElementById('ot-employee-id');
+    picker.disabled = !!employee;
+    picker.required = !employee;
+    document.getElementById('ot-employee-picker').classList.toggle('hidden', !!employee);
+    document.getElementById('ot-fixed-employee-box').classList.toggle('hidden', !employee);
+    document.getElementById('ot-fixed-employee').textContent = employee
+        ? `${employee.last_name}, ${employee.first_name} — DNI ${employee.document_number}` : '';
+    if (!employee) await populateEmployeeSelect('ot-employee-id');
 }
 
 function openOvertimeModalForCurrent() {
     if (!currentEmployeeCanReceiveNovelties()) return;
-    openOvertimeModal(currentEmployeeDetail.id);
+    openOvertimeModal(currentEmployeeDetail);
 }
 
 function closeOvertimeModal() {
+    otFormEmployeeId = null;
     document.getElementById('overtime-form-modal').classList.add('hidden');
 }
 
 async function saveOvertimeForm(event) {
     event.preventDefault();
+    const rawHours = document.getElementById('ot-hours').value.trim();
+    const hours = Number(rawHours);
+    if (!/^\d+(?:[.]\d+)?$/.test(rawHours) || !Number.isFinite(hours) || hours <= 0) {
+        showToast('Ingresá una cantidad de horas válida, usando solo números', 'error');
+        return;
+    }
+
 
     const data = {
-        employee_id: parseInt(document.getElementById('ot-employee-id').value),
+        employee_id: otFormEmployeeId || parseInt(document.getElementById('ot-employee-id').value),
         date: document.getElementById('ot-date').value,
-        hours_50: parseFloat(document.getElementById('ot-hours-50').value) || 0.0,
-        hours_100: parseFloat(document.getElementById('ot-hours-100').value) || 0.0,
+        // Compatibility storage: generic hours occupy the first legacy bucket.
+        hours_50: hours,
+        hours_100: 0,
         reason: document.getElementById('ot-reason').value.trim() || null,
-        status: document.getElementById('ot-status').value,
     };
 
     try {
@@ -1396,19 +1399,29 @@ async function loadEvents() {
     }
 }
 
-async function openEventModal(selectedId = null) {
+let evFormEmployeeId = null;
+async function openEventModal(employee = null) {
     document.getElementById('event-form').reset();
     document.getElementById('ev-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('event-form-modal').classList.remove('hidden');
-    await populateEmployeeSelect('ev-employee-id', selectedId);
+    evFormEmployeeId = employee ? employee.id : null;
+    const picker = document.getElementById('ev-employee-id');
+    picker.disabled = !!employee;
+    picker.required = !employee;
+    document.getElementById('ev-employee-picker').classList.toggle('hidden', !!employee);
+    document.getElementById('ev-fixed-employee-box').classList.toggle('hidden', !employee);
+    document.getElementById('ev-fixed-employee').textContent = employee
+        ? `${employee.last_name}, ${employee.first_name} — DNI ${employee.document_number}` : '';
+    if (!employee) await populateEmployeeSelect('ev-employee-id');
 }
 
 function openEventModalForCurrent() {
     if (!currentEmployeeCanReceiveNovelties()) return;
-    openEventModal(currentEmployeeDetail.id);
+    openEventModal(currentEmployeeDetail);
 }
 
 function closeEventModal() {
+    evFormEmployeeId = null;
     document.getElementById('event-form-modal').classList.add('hidden');
 }
 
@@ -1416,14 +1429,12 @@ async function saveEventForm(event) {
     event.preventDefault();
 
     const formData = new FormData();
-    formData.append('employee_id', document.getElementById('ev-employee-id').value);
-    formData.append('event_type', document.getElementById('ev-type').value);
+    formData.append('employee_id', evFormEmployeeId || document.getElementById('ev-employee-id').value);
+    formData.append('event_type', 'Evento');
     formData.append('title', document.getElementById('ev-title').value.trim());
     formData.append('date', document.getElementById('ev-date').value);
     formData.append('description', document.getElementById('ev-desc').value.trim());
 
-    const file = document.getElementById('ev-file').files[0];
-    if (file) formData.append('attachment_file', file);
 
     try {
         await API.createEvent(formData);

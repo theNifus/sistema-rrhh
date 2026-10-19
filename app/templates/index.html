@@ -208,16 +208,6 @@
                 <!-- Top Bar Actions -->
                 <div class="flex items-center gap-3 flex-wrap">
                     
-                    <!-- Base Operativa Global Filter -->
-                    <div class="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
-                        <i class="fa-solid fa-location-dot text-blue-600 text-xs"></i>
-                        <select id="global-base-selector" onchange="handleGlobalBaseChange()" class="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer">
-                            <option value="">Todas las Bases</option>
-                            <option value="Base Operativa 1">Base Operativa 1</option>
-                            <option value="Base Operativa 2">Base Operativa 2</option>
-                        </select>
-                    </div>
-
                     <!-- Gemini AI Button in Topbar -->
                     <button onclick="toggleGeminiModal()" class="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-xs font-semibold transition">
                         <i class="fa-solid fa-wand-magic-sparkles text-purple-600"></i>
@@ -516,14 +506,6 @@
                                 class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium">
                         </div>
                         <div class="flex items-center gap-6">
-                            <div class="text-right">
-                                <span class="text-[11px] text-slate-400 block uppercase">Total Hs 50%</span>
-                                <span id="ot-sum-50" class="text-sm font-bold text-slate-700">0.0 hs</span>
-                            </div>
-                            <div class="text-right">
-                                <span class="text-[11px] text-slate-400 block uppercase">Total Hs 100%</span>
-                                <span id="ot-sum-100" class="text-sm font-bold text-slate-700">0.0 hs</span>
-                            </div>
                             <div class="text-right border-l pl-4 border-slate-200">
                                 <span class="text-[11px] text-blue-600 block uppercase font-semibold">Total Período</span>
                                 <span id="ot-sum-total" class="text-base font-extrabold text-blue-700">0.0 hs</span>
@@ -540,11 +522,8 @@
                                         <th class="py-3 px-4">Fecha</th>
                                         <th class="py-3 px-4">Personal</th>
                                         <th class="py-3 px-4">Sector / Base</th>
-                                        <th class="py-3 px-4 text-center">Hs 50%</th>
-                                        <th class="py-3 px-4 text-center">Hs 100%</th>
-                                        <th class="py-3 px-4 text-center">Total Hs</th>
-                                        <th class="py-3 px-4">Motivo / Servicio</th>
-                                        <th class="py-3 px-4">Estado</th>
+                                        <th class="py-3 px-4 text-center">Horas</th>
+                                        <th class="py-3 px-4">Observaciones</th>
                                         <th class="py-3 px-4 text-center">Acciones</th>
                                     </tr>
                                 </thead>
@@ -1316,36 +1295,23 @@
                 <button onclick="closeOvertimeModal()" class="text-indigo-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="overtime-form" onsubmit="saveOvertimeForm(event)" class="p-5 space-y-4 text-xs">
-                <div>
+                <div id="ot-employee-picker">
                     <label class="block font-semibold text-slate-600 mb-1">Personal *</label>
                     <input type="search" id="ot-employee-id-search" aria-label="Buscar agente por nombre o DNI" placeholder="Buscar agente por nombre o DNI" oninput="filterEmployeeSelect('ot-employee-id', this.value)" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                     <select id="ot-employee-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></select>
                 </div>
+                <div id="ot-fixed-employee-box" class="hidden"><label class="block font-semibold text-slate-600 mb-1">Personal</label><p id="ot-fixed-employee" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></p></div>
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Fecha de Realización *</label>
                     <input type="date" id="ot-date" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Horas al 50%</label>
-                        <input type="number" step="0.5" id="ot-hours-50" value="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Horas al 100% (Nocturnas/Feriados)</label>
-                        <input type="number" step="0.5" id="ot-hours-100" value="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                    </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Horas *</label>
+                    <input type="number" step="0.5" min="0.5" id="ot-hours" inputmode="decimal" onkeydown="if (['e','E','+','-'].includes(event.key)) event.preventDefault()" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Servicio / Motivo</label>
+                    <label class="block font-semibold text-slate-600 mb-1">Observaciones</label>
                     <textarea id="ot-reason" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg" placeholder="ej. Refuerzo de guardia / Cobertura de traslado"></textarea>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Estado</label>
-                    <select id="ot-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                        <option value="Aprobada">Aprobada</option>
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Liquidada">Liquidada</option>
-                    </select>
                 </div>
                 <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
                     <button type="button" onclick="closeOvertimeModal()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 rounded font-semibold">Cancelar</button>
@@ -1359,30 +1325,19 @@
     <div id="event-form-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100">
             <div class="p-4 bg-slate-800 text-white flex items-center justify-between">
-                <h3 class="font-bold text-sm">Registrar Novedad, Sanción o Entrega de EPP</h3>
+                <h3 class="font-bold text-sm">Registrar Evento</h3>
                 <button onclick="closeEventModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="event-form" onsubmit="saveEventForm(event)" class="p-5 space-y-4 text-xs">
-                <div>
+                <div id="ev-employee-picker">
                     <label class="block font-semibold text-slate-600 mb-1">Personal *</label>
                     <input type="search" id="ev-employee-id-search" aria-label="Buscar agente por nombre o DNI" placeholder="Buscar agente por nombre o DNI" oninput="filterEmployeeSelect('ev-employee-id', this.value)" class="w-full mb-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                     <select id="ev-employee-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></select>
                 </div>
+                <div id="ev-fixed-employee-box" class="hidden"><label class="block font-semibold text-slate-600 mb-1">Personal</label><p id="ev-fixed-employee" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></p></div>
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Tipo de Evento *</label>
-                    <select id="ev-type" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-                        <option value="Entrega de EPP / Indumentaria">Entrega de EPP / Indumentaria</option>
-                        <option value="Sanción / Apercibimiento">Sanción / Apercibimiento</option>
-                        <option value="Felicitación / Reconocimiento">Felicitación / Reconocimiento</option>
-                        <option value="Capacitación">Capacitación</option>
-                        <option value="Accidente ART">Accidente ART</option>
-                        <option value="Evaluación de Desempeño">Evaluación de Desempeño</option>
-                        <option value="Nota General">Nota General</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Título *</label>
-                    <input type="text" id="ev-title" required placeholder="ej. Entrega de campera reflectiva y calzado" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                    <label class="block font-semibold text-slate-600 mb-1">Evento *</label>
+                    <input type="text" id="ev-title" required placeholder="Nombre del evento" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
                 </div>
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Fecha *</label>
@@ -1392,13 +1347,9 @@
                     <label class="block font-semibold text-slate-600 mb-1">Detalle / Descripción</label>
                     <textarea id="ev-desc" rows="3" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"></textarea>
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Comprobante o Acta Firmada (Opcional)</label>
-                    <input type="file" id="ev-file" class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
-                </div>
                 <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
                     <button type="button" onclick="closeEventModal()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 rounded font-semibold">Cancelar</button>
-                    <button type="submit" class="px-5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded font-semibold shadow">Guardar Novedad</button>
+                    <button type="submit" class="px-5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded font-semibold shadow">Guardar Evento</button>
                 </div>
             </form>
         </div>

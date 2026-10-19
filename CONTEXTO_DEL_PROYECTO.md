@@ -163,3 +163,18 @@ Por solicitud del usuario del 19/10/2026, al abrir una licencia desde la ficha s
 Los tipos visibles para nuevas cargas y filtro general se reducen a Licencia Anual, Licencia Médica y Licencia STRESS. Se conservan los valores internos anteriores de anual y médica para no alterar los registros históricos ni sus filtros. No se añaden reglas de cálculo o elegibilidad en este ajuste de formulario.
 
 Se corrigió el permiso de RRHH para registrar y gestionar licencias, coherente con las tareas de oficina definidas. Continúa el rechazo de cargas nuevas para inactivos.
+
+
+### Ajuste de extras y eventos — 19/10/2026
+- Desde la ficha, extras y eventos fijan el agente (nombre y DNI), sin buscador ni selector. La vista general conserva la selección necesaria para nuevas cargas.
+- Extras: un campo Horas y Observaciones; sin porcentajes ni estado en el formulario, resumen y listado. Los datos históricos se conservan. Compatibilidad interna: las horas nuevas se almacenan en hours_50 y hours_100=0, sin aplicar recargos; total_hours suma ambos campos históricos. No se modificó el esquema. El Excel exporta Horas totales y Observaciones, sin atribuir porcentajes ni estados.
+- Eventos: nombre libre bajo Evento, fecha y descripción; sin selector de tipo ni comprobante. Nuevos registros usan la categoría interna Evento; historial y adjuntos previos se conservan.
+- Verificación de navegador: guardado asociado al agente aun alterando el selector oculto; total de horas y nombre de evento persistidos.
+
+
+### Corrección de actualización de formularios — 19/10/2026
+Se agregan versiones por contenido a los archivos estáticos y se evita cachear el HTML: una recarga obtiene el JS correspondiente a los formularios actuales, sin mezclar versiones que muestran selectores antiguos. Extras valida horas numéricas positivas antes de guardar y bloquea letras de notación científica y signos en el campo. Se mantiene agente fijo desde la ficha tanto en extras como eventos.
+
+
+### Barra superior sin selector de bases — 19/10/2026
+Se elimina el desplegable global de bases de la barra superior y su filtro en el panel y la carga de personal. Se consultan los datos permitidos por el perfil sin una selección global de base. No se alteran los datos ni los permisos del servidor.

@@ -121,7 +121,7 @@ def export_overtime_excel(
 
     columns = [
         "Periodo", "Fecha", "DNI", "Legajo", "Empleado", "Departamento",
-        "Hs 50%", "Hs 100%", "Total Horas", "Motivo/Tarea", "Estado", "Aprobado Por"
+        "Horas", "Observaciones"
     ]
     _style_header_row(ws, columns)
 
@@ -134,12 +134,8 @@ def export_overtime_excel(
             emp.legajo if emp else "",
             f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
             emp.department if emp else "",
-            r.hours_50 or 0.0,
-            r.hours_100 or 0.0,
             r.total_hours,
-            r.reason or "",
-            r.status,
-            r.approved_by or ""
+            r.reason or ""
         ])
 
     _autofit_columns(ws)

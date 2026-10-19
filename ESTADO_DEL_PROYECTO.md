@@ -194,3 +194,18 @@ A pedido del usuario se integró el [PR #1](https://github.com/theNifus/sistema-
 - Corregido permiso de RRHH para registrar/editar/eliminar licencias, que el formulario ofrecía pero el servidor rechazaba. No se modifican cálculos, saldos ni reglas legales en este cambio.
 - Validación: 21 pruebas API/migración/exportaciones aprobadas y recorrido real en Chrome ampliado. Se comprobó que el ID de la ficha se usa incluso al alterar el select oculto, que se recupera la selección al abrir el formulario general, los tres tipos visibles y registro efectivo con RRHH. Sintaxis JS y diff sin errores; revisión de código sin hallazgos accionables.
 - Ajuste disponible en la copia local y guardado en main para continuidad del trabajo integrado. Nómina real y limpieza de datos ficticios continúan pendientes.
+
+
+### Ajuste de extras y eventos — 19/10/2026
+- Desde la ficha, extras y eventos fijan el agente (nombre y DNI), sin buscador ni selector. La vista general conserva la selección necesaria para nuevas cargas.
+- Extras: un campo Horas y Observaciones; sin porcentajes ni estado en el formulario, resumen y listado. Los datos históricos se conservan. Compatibilidad interna: las horas nuevas se almacenan en hours_50 y hours_100=0, sin aplicar recargos; total_hours suma ambos campos históricos. No se modificó el esquema. El Excel exporta Horas totales y Observaciones, sin atribuir porcentajes ni estados.
+- Eventos: nombre libre bajo Evento, fecha y descripción; sin selector de tipo ni comprobante. Nuevos registros usan la categoría interna Evento; historial y adjuntos previos se conservan.
+- Verificación de navegador: guardado asociado al agente aun alterando el selector oculto; total de horas y nombre de evento persistidos.
+
+
+### Corrección de actualización de formularios — 19/10/2026
+Se agregan versiones por contenido a los archivos estáticos y se evita cachear el HTML: una recarga obtiene el JS correspondiente a los formularios actuales, sin mezclar versiones que muestran selectores antiguos. Extras valida horas numéricas positivas antes de guardar y bloquea letras de notación científica y signos en el campo. Se mantiene agente fijo desde la ficha tanto en extras como eventos.
+
+
+### Barra superior sin selector de bases — 19/10/2026
+Se elimina el desplegable global de bases de la barra superior y su filtro en el panel y la carga de personal. Se consultan los datos permitidos por el perfil sin una selección global de base. No se alteran los datos ni los permisos del servidor.
