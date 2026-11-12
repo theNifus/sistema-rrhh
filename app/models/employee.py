@@ -72,3 +72,4 @@ class Employee(Base):
     def full_name(self) -> str:
         return f"{self.last_name}, {self.first_name}"
 
+

@@ -58,6 +58,9 @@ def create_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin"])),
 ):
+    if user_in.base_operativa and user_in.base_operativa != "Todas":
+        from app.routers.configuration import ensure_base_available
+        ensure_base_available(db, user_in.base_operativa)
     existing = db.query(User).filter(User.username == user_in.username).first()
     if existing:
         raise HTTPException(status_code=400, detail="El nombre de usuario ya existe")
@@ -73,6 +76,9 @@ def create_user(
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
         role=user_in.role,
+        sector=user_in.sector,
+        base_operativa=user_in.base_operativa,
+        sector_permissions=user_in.sector_permissions,
         is_active=user_in.is_active,
     )
     db.add(user)
@@ -91,6 +97,17 @@ def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     
+    if "base_operativa" in user_in.model_fields_set and user_in.base_operativa and user_in.base_operativa != "Todas":
+        from app.routers.configuration import ensure_base_available
+        ensure_base_available(db, user_in.base_operativa, allow_existing=user.base_operativa)
+    next_role = user_in.role if user_in.role is not None else user.role
+    next_active = user_in.is_active if user_in.is_active is not None else user.is_active
+    if user.role == "admin" and user.is_active and (next_role != "admin" or not next_active):
+        if db.query(User).filter(User.role == "admin", User.is_active == True).count() <= 1:
+            raise HTTPException(status_code=400, detail="Debe conservar un administrador activo")
+    for field in ("sector", "base_operativa", "sector_permissions"):
+        if field in user_in.model_fields_set:
+            setattr(user, field, getattr(user_in, field))
     if user_in.full_name is not None:
         user.full_name = user_in.full_name
     if user_in.email is not None:
@@ -123,6 +140,10 @@ def delete_user(
     if user.id == current_user.id:
         raise HTTPException(status_code=400, detail="No puedes eliminar tu propia cuenta de usuario")
     
+    if user.role == "admin" and user.is_active:
+        if db.query(User).filter(User.role == "admin", User.is_active == True).count() <= 1:
+            raise HTTPException(status_code=400, detail="Debe conservar un administrador activo")
     db.delete(user)
     db.commit()
     return {"message": "Usuario eliminado exitosamente"}
+

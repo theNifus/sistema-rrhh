@@ -15,3 +15,4 @@ __all__ = [
     "EventCreate", "EventResponse",
     "SettingBase", "SettingCreateOrUpdate", "SettingResponse", "BackupConfig",
 ]
+

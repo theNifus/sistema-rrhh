@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, JSON
 from app.database import Base
 
 class User(Base):
@@ -24,6 +24,9 @@ class User(Base):
     sector = Column(String(50), default="RRHH", nullable=True)
     base_operativa = Column(String(100), default="Todas", nullable=True) # "Todas", "Base Operativa 1", "Base Operativa 2"
 
+    sector_permissions = Column(JSON(none_as_null=True), nullable=True)
+
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     last_login = Column(DateTime, nullable=True)
+

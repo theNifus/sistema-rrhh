@@ -33,3 +33,4 @@ class LicenseResponse(LicenseBase):
 
     class Config:
         from_attributes = True
+

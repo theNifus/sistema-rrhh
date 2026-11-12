@@ -74,3 +74,4 @@ def migrate_employee_identity(db_path):
             raise
         finally:
             db.execute('PRAGMA foreign_keys=ON')
+

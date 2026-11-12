@@ -15,6 +15,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import APP_TITLE, APP_VERSION, BASE_DIR
 from app.init_db import init_database
+from app.backup_service import start_backup_scheduler, stop_backup_scheduler
+from app.routers.configuration import router as configuration_router
+from app.routers.forum import router as forum_router
 from app.routers import (
     auth_router,
     employees_router,
@@ -52,6 +55,8 @@ app.include_router(events_router)
 app.include_router(reports_router)
 app.include_router(backup_router)
 app.include_router(ai_assistant_router)
+app.include_router(configuration_router)
+app.include_router(forum_router)
 
 # Static and Templates
 static_dir = BASE_DIR / "app" / "static"
@@ -63,6 +68,11 @@ if static_dir.exists():
 @app.on_event("startup")
 def on_startup():
     init_database()
+    start_backup_scheduler()
+
+@app.on_event("shutdown")
+def on_shutdown():
+    stop_backup_scheduler()
 
 @app.get("/", response_class=HTMLResponse)
 def read_root():
@@ -121,4 +131,5 @@ if __name__ == "__main__":
 
     # Escucha en 0.0.0.0 para que otras PCs de la red local u oficinas puedan ingresar
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=False)
+
 

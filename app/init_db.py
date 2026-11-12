@@ -7,11 +7,14 @@ from app.models.document import EmployeeDocument
 from app.models.overtime import EmployeeOvertime
 from app.models.event import EmployeeEvent
 from app.models.setting import SystemSetting
+from app.models import forum
 from app.security import get_password_hash
 from app.employee_migration import migrate_employee_identity
+from app.permission_migration import migrate_user_permissions
 from app.config import DATA_DIR
 
 def init_database():
+    migrate_user_permissions(DATA_DIR / 'rrhh.db')
     Base.metadata.create_all(bind=engine)
     migrate_employee_identity(DATA_DIR / 'rrhh.db')
 
@@ -329,4 +332,5 @@ def init_database():
 
     finally:
         db.close()
+
 

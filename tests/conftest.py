@@ -40,3 +40,4 @@ def agent(dni='30123456', **changes):
                 job_title='Chofer', department='SIES VI', sector='Choferes')
     data.update(changes)
     return data
+

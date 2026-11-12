@@ -22,3 +22,4 @@ class EventResponse(EventBase):
 
     class Config:
         from_attributes = True
+

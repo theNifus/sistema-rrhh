@@ -1,3 +1,4 @@
+from app.permissions import scoped_query, require_sector
 import shutil
 from pathlib import Path
 from typing import List, Optional
@@ -36,21 +37,8 @@ def list_employees(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(Employee)
+    query = scoped_query(db, Employee, current_user)
     
-    # Sector role-based restriction if applied
-    if current_user.role in ["choferes", "medicos", "enfermeros", "radioperadores"]:
-        # If user is in a sector, filter by default or let them query their sector
-        sector_map = {
-            "choferes": "Choferes",
-            "medicos": "Médicos",
-            "enfermeros": "Enfermeros",
-            "radioperadores": "Radioperadores"
-        }
-        user_sector = sector_map.get(current_user.role)
-        if user_sector and not sector:
-            query = query.filter(Employee.sector == user_sector)
-
     if base_operativa:
         query = query.filter(Employee.base_operativa == base_operativa)
     if sector:
@@ -87,7 +75,7 @@ def get_employees_statistics(
     current_user: User = Depends(get_current_user),
 ):
     today = date.today()
-    base_query = db.query(Employee)
+    base_query = scoped_query(db, Employee, current_user)
     if base_operativa:
         base_query = base_query.filter(Employee.base_operativa == base_operativa)
 
@@ -96,7 +84,7 @@ def get_employees_statistics(
     inactive = base_query.filter(Employee.status.in_(["Inactivo", "Baja"])).count()
     
     # Check licenses active today
-    active_licenses_query = db.query(EmployeeLicense).join(Employee).filter(
+    active_licenses_query = scoped_query(db, EmployeeLicense, current_user).join(Employee).filter(
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
         EmployeeLicense.status == "Aprobada",
@@ -123,7 +111,7 @@ def get_employees_statistics(
 
     # Group by base
     bases_count = {}
-    for emp in db.query(Employee).filter(Employee.status == "Activo").all():
+    for emp in scoped_query(db, Employee, current_user).filter(Employee.status == "Activo").all():
         b = emp.base_operativa or "Sin Base"
         bases_count[b] = bases_count.get(b, 0) + 1
 
@@ -176,7 +164,7 @@ def get_employee(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
     return employee
@@ -185,12 +173,15 @@ def get_employee(
 def create_employee(
     employee_in: EmployeeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    if employee_in.legajo and db.query(Employee).filter(Employee.legajo == employee_in.legajo).first():
+    from app.routers.configuration import ensure_base_available
+    ensure_base_available(db, employee_in.base_operativa)
+    require_sector(current_user, employee_in.sector, write=True)
+    if employee_in.legajo and scoped_query(db, Employee, current_user).filter(Employee.legajo == employee_in.legajo).first():
         raise HTTPException(status_code=400, detail="El número de legajo ya está registrado")
     
-    if db.query(Employee).filter(Employee.document_number == employee_in.document_number).first():
+    if scoped_query(db, Employee, current_user).filter(Employee.document_number == employee_in.document_number).first():
         raise HTTPException(status_code=400, detail="El DNI ya está registrado")
 
     employee = Employee(**employee_in.model_dump())
@@ -212,20 +203,26 @@ def update_employee(
     employee_id: int,
     employee_in: EmployeeUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
 
+    require_sector(current_user, employee.sector, write=True)
     update_data = employee_in.model_dump(exclude_unset=True)
+    if "base_operativa" in update_data:
+        from app.routers.configuration import ensure_base_available
+        ensure_base_available(db, update_data["base_operativa"], allow_existing=employee.base_operativa)
+    if "sector" in update_data:
+        require_sector(current_user, update_data["sector"], write=True)
     
     if update_data.get("legajo") and update_data["legajo"] != employee.legajo:
-        if db.query(Employee).filter(Employee.legajo == update_data["legajo"]).first():
+        if scoped_query(db, Employee, current_user).filter(Employee.legajo == update_data["legajo"]).first():
             raise HTTPException(status_code=400, detail="El legajo ya está en uso por otro empleado")
     
     if "document_number" in update_data and update_data["document_number"] != employee.document_number:
-        if db.query(Employee).filter(Employee.document_number == update_data["document_number"]).first():
+        if scoped_query(db, Employee, current_user).filter(Employee.document_number == update_data["document_number"]).first():
             raise HTTPException(status_code=400, detail="El DNI ya está en uso por otro agente")
 
     for key, value in update_data.items():
@@ -245,7 +242,7 @@ def delete_employee(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin"])),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
 
@@ -262,15 +259,16 @@ def upload_employee_photo(
     employee_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "administracion", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
 
     emp_folder = DOCUMENTS_DIR / str(employee.id)
     emp_folder.mkdir(parents=True, exist_ok=True)
 
+    require_sector(current_user, employee.sector, write=True)
     ext = Path(file.filename).suffix.lower()
     if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
         raise HTTPException(status_code=400, detail="Formato de imagen inválido. Solo se admiten JPG, PNG, WEBP.")
@@ -286,4 +284,5 @@ def upload_employee_photo(
     db.commit()
 
     return {"photo_path": relative_url, "message": "Foto actualizada exitosamente"}
+
 

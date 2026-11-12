@@ -1,3 +1,4 @@
+from app.permissions import scoped_query, require_sector
 from typing import List, Optional
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,6 +23,8 @@ def _format_overtime(ot: EmployeeOvertime) -> dict:
         "employee_legajo": emp.legajo if emp else "",
         "employee_dni": emp.document_number if emp else "",
         "employee_department": emp.department if emp else "",
+        "employee_sector": emp.sector if emp else "",
+        "employee_base_operativa": emp.base_operativa if emp else "",
         "date": ot.date,
         "period": ot.period,
         "hours_50": ot.hours_50,
@@ -41,7 +44,7 @@ def list_overtimes(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(EmployeeOvertime)
+    query = scoped_query(db, EmployeeOvertime, current_user)
     if employee_id:
         query = query.filter(EmployeeOvertime.employee_id == employee_id)
     if period:
@@ -60,7 +63,7 @@ def get_overtime_summary(
 ):
     target_period = period or date.today().strftime("%Y-%m")
     
-    records = db.query(EmployeeOvertime).filter(EmployeeOvertime.period == target_period).all()
+    records = scoped_query(db, EmployeeOvertime, current_user).filter(EmployeeOvertime.period == target_period).all()
 
     summary_by_employee = {}
     for r in records:
@@ -95,11 +98,12 @@ def get_overtime_summary(
 def create_overtime(
     ot_in: OvertimeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == ot_in.employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == ot_in.employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    require_sector(current_user, employee.sector, write=True)
     if employee.status != "Activo":
         raise HTTPException(status_code=400, detail="El agente está INACTIVO; no se pueden cargar nuevas extras o guardias")
 
@@ -125,12 +129,13 @@ def update_overtime(
     overtime_id: int,
     ot_in: OvertimeUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    ot = db.query(EmployeeOvertime).filter(EmployeeOvertime.id == overtime_id).first()
+    ot = scoped_query(db, EmployeeOvertime, current_user).filter(EmployeeOvertime.id == overtime_id).first()
     if not ot:
         raise HTTPException(status_code=404, detail="Registro de horas extras no encontrado")
 
+    require_sector(current_user, ot.employee.sector, write=True)
     update_data = ot_in.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(ot, key, value)
@@ -146,13 +151,14 @@ def update_overtime(
 def delete_overtime(
     overtime_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
-    ot = db.query(EmployeeOvertime).filter(EmployeeOvertime.id == overtime_id).first()
+    ot = scoped_query(db, EmployeeOvertime, current_user).filter(EmployeeOvertime.id == overtime_id).first()
     if not ot:
         raise HTTPException(status_code=404, detail="Registro no encontrado")
 
     db.delete(ot)
     db.commit()
     return {"message": "Registro de horas extras eliminado exitosamente"}
+
 

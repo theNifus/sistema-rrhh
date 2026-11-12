@@ -19,3 +19,4 @@ __all__ = [
     "backup_router",
     "ai_assistant_router",
 ]
+

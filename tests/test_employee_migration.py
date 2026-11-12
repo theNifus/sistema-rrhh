@@ -66,3 +66,4 @@ def test_legacy_leave_is_not_employment_inactivity(tmp_path, monkeypatch):
     with sqlite3.connect(path) as db:
         assert db.execute('SELECT id,status FROM employees ORDER BY id').fetchall() == [(7,'Activo'),(8,'Inactivo')]
         assert db.execute('SELECT employee_id FROM employee_events').fetchone()[0] == 7
+

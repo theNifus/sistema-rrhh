@@ -14,8 +14,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (token && user) {
         try {
             const me = await API.getMe();
+            API.setSession(token, me);
             setAuthenticatedState(me);
-            initApp();
+            hideLoginOverlay();
+            await initApp();
         } catch (e) {
             showLoginOverlay();
         }
@@ -97,34 +99,27 @@ function setAuthenticatedState(user) {
     applyRolePermissions(user.role);
 }
 
-function applyRolePermissions(role) {
-    const adminOperatorElements = document.querySelectorAll('.admin-operator-only');
-    const adminElements = document.querySelectorAll('.admin-only');
-
-    // General viewers have read-only
-    if (role === 'viewer') {
-        adminOperatorElements.forEach(el => el.style.display = 'none');
-        adminElements.forEach(el => el.style.display = 'none');
-    } else if (role === 'admin') {
-        adminOperatorElements.forEach(el => el.style.display = '');
-        adminElements.forEach(el => el.style.display = '');
-    } else {
-        // Operational sectors (choferes, medicos, enfermeros, radio, rrhh, administracion)
-        // Can create/record licenses, overtime, events for their sector
-        adminOperatorElements.forEach(el => el.style.display = '');
-        adminElements.forEach(el => el.style.display = 'none');
-    }
+function applyRolePermissions() {
+    const user = API.getUser() || {};
+    document.querySelectorAll('.admin-only').forEach(el => el.style.display = user.role === 'admin' ? '' : 'none');
+    document.querySelectorAll('.admin-operator-only').forEach(el => el.style.display = canEditSector() ? '' : 'none');
 }
 
 async function initApp() {
-    await checkDriveHeaderStatus();
-    await checkGeminiStatus();
+    await loadOperatingBases();
+    if (API.getUser()?.role === 'admin') await checkDriveHeaderStatus();
+    if (API.getUser()?.role === 'admin') await checkGeminiStatus();
     await navigateTo('dashboard');
+    await refreshForumBadge();
 }
 
 // ----------------- NAVIGATION -----------------
 
 async function navigateTo(viewName) {
+    if (viewName === 'events') viewName = 'overtime';
+    if (viewName === 'overtime') document.getElementById('activity-type-filter').value = 'all';
+    try { await refreshCurrentPermissions(); } catch (e) { showToast(e.message, 'error'); return; }
+    if (viewName === 'observations') prepareForumView();
     currentView = viewName;
 
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -136,7 +131,11 @@ async function navigateTo(viewName) {
     const target = document.getElementById(`view-${viewName}`);
     if (target) target.classList.remove('hidden');
 
-    switch (viewName) {
+    await reloadCurrentView();
+}
+
+async function reloadCurrentView() {
+    switch (currentView) {
         case 'dashboard':
             await loadDashboard();
             break;
@@ -154,6 +153,9 @@ async function navigateTo(viewName) {
             break;
         case 'reports':
             await loadReportsView();
+            break;
+        case 'observations':
+            await loadForumView();
             break;
         case 'settings':
             await loadSettingsView();
@@ -184,13 +186,14 @@ function showToast(message, type = 'info') {
     toast.innerHTML = `
         <div class="flex items-center gap-2.5">
             <i class="fa-solid ${iconMap[type] || iconMap.info} text-base"></i>
-            <span>${message}</span>
+            <span class="toast-message"></span>
         </div>
         <button onclick="this.parentElement.remove()" class="text-white/60 hover:text-white p-1">
             <i class="fa-solid fa-xmark"></i>
         </button>
     `;
 
+    toast.querySelector('.toast-message').textContent = message;
     container.appendChild(toast);
     setTimeout(() => {
         if (toast.parentElement) toast.remove();
@@ -200,13 +203,17 @@ function showToast(message, type = 'info') {
 // ----------------- DASHBOARD -----------------
 
 async function loadDashboard() {
+    const renderGeneration = permissionGeneration;
     try {
         const stats = await API.getEmployeeStats();
+    if (renderGeneration !== permissionGeneration) return;
         const activeLeaves = await API.getActiveLicensesToday();
+    if (renderGeneration !== permissionGeneration) return;
 
         const today = new Date();
         const currentPeriod = today.toISOString().slice(0, 7);
         const otSummary = await API.getOvertimeSummary(currentPeriod);
+    if (renderGeneration !== permissionGeneration) return;
 
         // Update Stat Cards
         document.getElementById('stat-total-emp').textContent = stats.total_employees;
@@ -228,7 +235,7 @@ async function loadDashboard() {
                     '<span class="text-amber-700 font-bold bg-amber-200 px-2 py-0.5 rounded text-[10px]">Por vencer</span>';
                 alertList.innerHTML += `
                     <div class="flex items-center justify-between border-b border-rose-100 pb-1">
-                        <span><strong>${item.full_name}</strong> (${item.sector} - ${item.base_operativa}) - N°: ${item.license_number || 'S/N'}</span>
+                        <span><strong>${escapeHtml(item.full_name)}</strong> (${escapeHtml(item.sector)} - ${escapeHtml(item.base_operativa)}) - N°: ${escapeHtml(item.license_number || 'S/N')}</span>
                         <div class="flex items-center gap-2">
                             <span>Vence: ${formatDate(item.expiry_date)}</span>
                             ${badge}
@@ -293,8 +300,8 @@ async function loadDashboard() {
                                 <i class="fa-solid fa-user"></i>
                             </div>
                             <div>
-                                <h4 class="font-bold text-slate-800">${lic.employee_name} <span class="text-slate-400 font-normal">(DNI ${lic.employee_dni || "Sin informar"})</span></h4>
-                                <p class="text-amber-800 text-[11px] font-medium">${licenseTypeLabel(lic.license_type)} • Hasta el ${formatDate(lic.end_date)}</p>
+                                <h4 class="font-bold text-slate-800">${escapeHtml(lic.employee_name)} <span class="text-slate-400 font-normal">(DNI ${escapeHtml(lic.employee_dni || "Sin informar")})</span></h4>
+                                <p class="text-amber-800 text-[11px] font-medium">${escapeHtml(licenseTypeLabel(lic.license_type))} • Hasta el ${formatDate(lic.end_date)}</p>
                             </div>
                         </div>
                         <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">${lic.days_count} días</span>
@@ -324,7 +331,7 @@ async function loadDashboard() {
                                 <i class="fa-solid fa-cake-candles"></i>
                             </div>
                             <div>
-                                <h4 class="font-bold text-slate-800">${b.full_name} <span class="text-slate-400 font-normal">(${b.sector || b.department} - ${b.base_operativa})</span></h4>
+                                <h4 class="font-bold text-slate-800">${escapeHtml(b.full_name)} <span class="text-slate-400 font-normal">(${escapeHtml(b.sector || b.department)} - ${escapeHtml(b.base_operativa)})</span></h4>
                                 <p class="text-pink-700 text-[11px] font-medium">Cumpleaños el día ${b.day}</p>
                             </div>
                         </div>
@@ -342,8 +349,10 @@ async function loadDashboard() {
 // ----------------- EMPLOYEES (NÓMINA) -----------------
 
 async function loadEmployees() {
+    const renderGeneration = permissionGeneration;
     try {
         allEmployeesCache = await API.getEmployees();
+    if (renderGeneration !== permissionGeneration) return;
         filterEmployeesTable();
     } catch (e) {
         showToast('Error cargando empleados', 'error');
@@ -391,9 +400,8 @@ function renderEmployeesTable(employees) {
 
     const user = API.getUser() || {};
     const isAdmin = user.role === 'admin';
-    const isOperator = user.role !== 'viewer';
-
     employees.forEach(emp => {
+        const isOperator = canEditSector(emp.sector);
         const statusColors = {
             'Activo': 'bg-emerald-50 text-emerald-700 border-emerald-200',
             'Inactivo': 'bg-rose-50 text-rose-700 border-rose-200',
@@ -413,36 +421,36 @@ function renderEmployeesTable(employees) {
         tbody.innerHTML += `
             <tr class="hover:bg-slate-50/80 transition">
                 <td class="py-3 px-4">
-                    <span class="font-mono font-bold text-slate-800">${emp.document_number}</span>
+                    <span class="font-mono font-bold text-slate-800">${escapeHtml(emp.document_number)}</span>
                 </td>
                 <td class="py-3 px-4">
                     <div class="flex items-center gap-3">
                         <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs uppercase overflow-hidden shrink-0">
-                            ${emp.photo_path ? `<img src="${emp.photo_path}" class="w-full h-full object-cover">` : `${emp.first_name[0]}${emp.last_name[0]}`}
+                            ${emp.photo_path ? `<img data-protected-src="${escapeHtml(emp.photo_path)}" class="w-full h-full object-cover">` : `${escapeHtml(emp.first_name[0])}${escapeHtml(emp.last_name[0])}`}
                         </div>
                         <div>
                             <button onclick="viewEmployeeDetail(${emp.id})" class="font-bold text-slate-800 hover:text-blue-600 transition text-left">
-                                ${emp.last_name}, ${emp.first_name}
+                                ${escapeHtml(emp.last_name)}, ${escapeHtml(emp.first_name)}
                             </button>
-                            <span class="block text-[11px] text-slate-400">${emp.work_email || emp.personal_email || 'Sin correo'}</span>
+                            <span class="block text-[11px] text-slate-400">${escapeHtml(emp.work_email || emp.personal_email || 'Sin correo')}</span>
                         </div>
                     </div>
                 </td>
                 <td class="py-3 px-4">
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${sectorClass}">${emp.sector || 'General'}</span>
-                    <span class="block text-[11px] text-slate-500 font-semibold mt-0.5"><i class="fa-solid fa-location-dot text-slate-400 text-[10px] mr-1"></i>${emp.base_operativa || 'Base 1'}</span>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${sectorClass}">${escapeHtml(emp.sector || 'General')}</span>
+                    <span class="block text-[11px] text-slate-500 font-semibold mt-0.5"><i class="fa-solid fa-location-dot text-slate-400 text-[10px] mr-1"></i>${escapeHtml(emp.base_operativa || 'Base 1')}</span>
                 </td>
                 <td class="py-3 px-4">
-                    <span class="font-semibold text-slate-700 block">${emp.job_title}</span>
-                    <span class="text-[11px] text-slate-400">${emp.work_schedule || 'Guardia'}</span>
+                    <span class="font-semibold text-slate-700 block">${escapeHtml(emp.job_title)}</span>
+                    <span class="text-[11px] text-slate-400">${escapeHtml(emp.work_schedule || 'Guardia')}</span>
                 </td>
                 <td class="py-3 px-4 text-slate-600">
-                    <span class="font-mono font-medium">${emp.professional_license_number || '--'}</span>
+                    <span class="font-mono font-medium">${escapeHtml(emp.professional_license_number || '--')}</span>
                     ${emp.professional_license_expiry ? `<span class="block text-[10px] text-slate-400">Vence: ${formatDate(emp.professional_license_expiry)}</span>` : ''}
                 </td>
                 <td class="py-3 px-4">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusClass}">
-                        ${String(emp.status || '').toUpperCase()}
+                        ${escapeHtml(String(emp.status || '').toUpperCase())}
                     </span>
                 </td>
                 <td class="py-3 px-4 text-center">
@@ -456,7 +464,7 @@ function renderEmployeesTable(employees) {
                         </button>
                         ` : ''}
                         ${isAdmin ? `
-                        <button onclick="deleteEmployeeConfirm(${emp.id}, '${emp.first_name} ${emp.last_name}')" title="Eliminar Legajo" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded transition">
+                        <button onclick="deleteEmployeeConfirm(${emp.id})" title="Eliminar Legajo" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded transition">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>
                         ` : ''}
@@ -470,13 +478,15 @@ function renderEmployeesTable(employees) {
 // ----------------- EMPLOYEE DETAIL MODAL (LEGAJO 360°) -----------------
 
 async function viewEmployeeDetail(employeeId) {
+    const renderGeneration = permissionGeneration;
     try {
         const emp = await API.getEmployee(employeeId);
+    if (renderGeneration !== permissionGeneration) return;
         currentEmployeeDetail = emp;
 
         document.getElementById('detail-full-name').textContent = `${emp.last_name}, ${emp.first_name}`;
-        document.getElementById('detail-job-dept').textContent = `${emp.job_title} • ${emp.work_schedule || 'Guardia'}`;
-        document.getElementById('detail-legajo-dni').textContent = `DNI: ${emp.document_number} • Legajo: ${emp.legajo || 'Sin informar'}`;
+        document.getElementById('detail-job-dept').textContent = `${escapeHtml(emp.job_title)} • ${escapeHtml(emp.work_schedule || 'Guardia')}`;
+        document.getElementById('detail-legajo-dni').textContent = `DNI: ${escapeHtml(emp.document_number)} • Legajo: ${emp.legajo || 'Sin informar'}`;
         document.getElementById('dg-condition').textContent = employmentConditionLabel(emp.employment_condition);
         document.getElementById('dg-legal-regime').textContent = emp.legal_regime ? `Ley ${emp.legal_regime}` : 'Sin informar';
         document.getElementById('dg-seniority').textContent = formatDate(emp.recognized_seniority_date);
@@ -490,7 +500,8 @@ async function viewEmployeeDetail(employeeId) {
         // Avatar
         const avatarImg = document.getElementById('detail-avatar');
         if (emp.photo_path) {
-            avatarImg.src = emp.photo_path;
+            await setProtectedImage(avatarImg, emp.photo_path);
+    if (renderGeneration !== permissionGeneration) return;
         } else {
             avatarImg.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.first_name + ' ' + emp.last_name)}&background=0284c7&color=fff&size=128`;
         }
@@ -526,15 +537,20 @@ async function viewEmployeeDetail(employeeId) {
         document.getElementById('dg-notes').textContent = emp.notes || 'Sin observaciones.';
 
         await loadEmployeeDocumentsList(employeeId);
+    if (renderGeneration !== permissionGeneration) return;
         await loadEmployeeLicensesList(employeeId);
+    if (renderGeneration !== permissionGeneration) return;
         await loadEmployeeOvertimesList(employeeId);
+    if (renderGeneration !== permissionGeneration) return;
         await loadEmployeeEventsList(employeeId);
+    if (renderGeneration !== permissionGeneration) return;
 
         // Reset document generator container
         document.getElementById('gen-doc-result-container').classList.add('hidden');
         document.getElementById('gen-doc-custom-notes').value = '';
 
         switchDetailTab('tab-general');
+        document.querySelectorAll('#employee-detail-modal .admin-operator-only').forEach(el => el.style.display = canEditSector(emp.sector) ? '' : 'none');
         document.getElementById('employee-detail-modal').classList.remove('hidden');
     } catch (e) {
         showToast('Error cargando legajo', 'error');
@@ -560,11 +576,11 @@ function switchDetailTab(tabId) {
 // Subir foto desde el avatar
 async function uploadEmployeePhoto(event) {
     const file = event.target.files[0];
-    if (!file || !currentEmployeeDetail) return;
+    if (!file || !currentEmployeeDetail || !canEditSector(currentEmployeeDetail.sector)) return;
 
     try {
         const res = await API.uploadPhoto(currentEmployeeDetail.id, file);
-        document.getElementById('detail-avatar').src = res.photo_path;
+        await setProtectedImage(document.getElementById('detail-avatar'), res.photo_path);
         showToast('Foto actualizada con éxito', 'success');
         await loadEmployees();
     } catch (e) {
@@ -575,11 +591,13 @@ async function uploadEmployeePhoto(event) {
 // ----------------- LEGAJO DIGITAL / DOCUMENTOS -----------------
 
 async function loadEmployeeDocumentsList(employeeId) {
+    const renderGeneration = permissionGeneration;
     const container = document.getElementById('employee-documents-list');
     container.innerHTML = '<p class="text-xs text-slate-400 col-span-2">Cargando documentos...</p>';
 
     try {
         const docs = await API.getDocuments({ employee_id: employeeId });
+    if (renderGeneration !== permissionGeneration) return;
         container.innerHTML = '';
 
         if (docs.length === 0) {
@@ -593,7 +611,7 @@ async function loadEmployeeDocumentsList(employeeId) {
         }
 
         const user = API.getUser() || {};
-        const canDelete = user.role === 'admin' || user.role === 'rrhh';
+        const canDelete = user.role === 'admin';
 
         docs.forEach(doc => {
             const sizeKb = Math.round(doc.file_size / 1024);
@@ -609,16 +627,16 @@ async function loadEmployeeDocumentsList(employeeId) {
                             <i class="fa-solid fa-file-lines"></i>
                         </div>
                         <div class="min-w-0">
-                            <h5 class="font-bold text-slate-800 truncate">${doc.title}</h5>
-                            <p class="text-[11px] text-slate-400 truncate">${doc.category} • ${sizeKb} KB</p>
+                            <h5 class="font-bold text-slate-800 truncate">${escapeHtml(doc.title)}</h5>
+                            <p class="text-[11px] text-slate-400 truncate">${escapeHtml(doc.category)} • ${sizeKb} KB</p>
                             ${expiredBadge}
                         </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0 ml-2">
-                        <a href="${doc.file_path}" target="_blank" title="Ver" class="p-1.5 text-blue-600 hover:bg-blue-100 rounded transition">
+                        <a href="#" data-protected-url="${escapeHtml(doc.file_path)}" title="Ver" class="p-1.5 text-blue-600 hover:bg-blue-100 rounded transition">
                             <i class="fa-solid fa-eye"></i>
                         </a>
-                        <a href="/api/documents/${doc.id}/download" title="Descargar" class="p-1.5 text-emerald-600 hover:bg-emerald-100 rounded transition">
+                        <a href="#" data-protected-url="/api/documents/${doc.id}/download" data-download="documento" title="Descargar" class="p-1.5 text-emerald-600 hover:bg-emerald-100 rounded transition">
                             <i class="fa-solid fa-download"></i>
                         </a>
                         ${canDelete ? `
@@ -636,7 +654,7 @@ async function loadEmployeeDocumentsList(employeeId) {
 }
 
 function openUploadDocModal() {
-    if (!currentEmployeeDetail) return;
+    if (!currentEmployeeDetail || !canEditSector(currentEmployeeDetail.sector)) return;
     document.getElementById('upload-doc-form').reset();
     document.getElementById('upload-doc-modal').classList.remove('hidden');
 }
@@ -689,11 +707,13 @@ async function deleteDocConfirm(docId) {
 // ----------------- LICENCIAS EN EL LEGAJO -----------------
 
 async function loadEmployeeLicensesList(employeeId) {
+    const renderGeneration = permissionGeneration;
     const container = document.getElementById('employee-licenses-list');
     container.innerHTML = '<p class="text-xs text-slate-400">Cargando licencias...</p>';
 
     try {
         const licenses = await API.getLicenses({ employee_id: employeeId });
+    if (renderGeneration !== permissionGeneration) return;
         container.innerHTML = '';
 
         if (licenses.length === 0) {
@@ -706,16 +726,16 @@ async function loadEmployeeLicensesList(employeeId) {
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="font-bold text-slate-800">${licenseTypeLabel(lic.license_type)}</span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700">${lic.status}</span>
+                            <span class="font-bold text-slate-800">${escapeHtml(licenseTypeLabel(lic.license_type))}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700">${escapeHtml(lic.status)}</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">
                             Del ${formatDate(lic.start_date)} al ${formatDate(lic.end_date)} (${lic.days_count} días)
                         </p>
-                        ${lic.reason ? `<p class="text-[11px] text-slate-600 italic mt-0.5">${lic.reason}</p>` : ''}
+                        ${lic.reason ? `<p class="text-[11px] text-slate-600 italic mt-0.5">${escapeHtml(lic.reason)}</p>` : ''}
                     </div>
                     ${lic.certificate_file ? `
-                    <a href="${lic.certificate_file}" target="_blank" class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[11px] font-semibold flex items-center gap-1.5 hover:bg-amber-100 transition">
+                    <a href="#" data-protected-url="${escapeHtml(lic.certificate_file)}" class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[11px] font-semibold flex items-center gap-1.5 hover:bg-amber-100 transition">
                         <i class="fa-solid fa-paperclip"></i>
                         <span>Certificado</span>
                     </a>
@@ -731,11 +751,13 @@ async function loadEmployeeLicensesList(employeeId) {
 // ----------------- HORAS EXTRAS EN EL LEGAJO -----------------
 
 async function loadEmployeeOvertimesList(employeeId) {
+    const renderGeneration = permissionGeneration;
     const container = document.getElementById('employee-overtimes-list');
     container.innerHTML = '<p class="text-xs text-slate-400">Cargando horas extras...</p>';
 
     try {
         const overtimes = await API.getOvertimes({ employee_id: employeeId });
+    if (renderGeneration !== permissionGeneration) return;
         container.innerHTML = '';
 
         if (overtimes.length === 0) {
@@ -748,7 +770,7 @@ async function loadEmployeeOvertimesList(employeeId) {
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
                     <div>
                         <span class="font-bold text-slate-800">${formatDate(ot.date)}</span>
-                        <span class="text-slate-500 ml-2">${ot.reason || 'Guardia / Servicio'}</span>
+                        <span class="text-slate-500 ml-2">${escapeHtml(ot.reason || 'Guardia / Servicio')}</span>
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="font-bold text-blue-600">${ot.total_hours} hs</span>
@@ -764,11 +786,13 @@ async function loadEmployeeOvertimesList(employeeId) {
 // ----------------- EVENTOS EN EL LEGAJO -----------------
 
 async function loadEmployeeEventsList(employeeId) {
+    const renderGeneration = permissionGeneration;
     const container = document.getElementById('employee-events-list');
     container.innerHTML = '<p class="text-xs text-slate-400">Cargando eventos...</p>';
 
     try {
         const events = await API.getEvents({ employee_id: employeeId });
+    if (renderGeneration !== permissionGeneration) return;
         container.innerHTML = '';
 
         if (events.length === 0) {
@@ -780,14 +804,14 @@ async function loadEmployeeEventsList(employeeId) {
             container.innerHTML += `
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
                     <div class="flex items-center justify-between">
-                        <span class="font-bold text-slate-800">${ev.title}</span>
+                        <span class="font-bold text-slate-800">${escapeHtml(ev.title)}</span>
                         <span class="text-[11px] text-slate-400">${formatDate(ev.date)}</span>
                     </div>
-                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-700">${ev.event_type}</span>
-                    ${ev.description ? `<p class="text-slate-600 mt-1">${ev.description}</p>` : ''}
+                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-700">${escapeHtml(ev.event_type)}</span>
+                    ${ev.description ? `<p class="text-slate-600 mt-1">${escapeHtml(ev.description)}</p>` : ''}
                     ${ev.attachment_path ? `
                     <div class="pt-1">
-                        <a href="${ev.attachment_path}" target="_blank" class="text-blue-600 hover:underline font-semibold flex items-center gap-1">
+                        <a href="#" data-protected-url="${escapeHtml(ev.attachment_path)}" class="text-blue-600 hover:underline font-semibold flex items-center gap-1">
                             <i class="fa-solid fa-paperclip"></i> Ver Acta / Comprobante
                         </a>
                     </div>
@@ -803,12 +827,14 @@ async function loadEmployeeEventsList(employeeId) {
 // ----------------- GENERADOR DE DOCUMENTOS CON GEMINI -----------------
 
 async function generateDocumentForDetail(docType) {
+    const renderGeneration = permissionGeneration;
     if (!currentEmployeeDetail) return;
     const notes = document.getElementById('gen-doc-custom-notes').value.trim();
 
     try {
         showToast('Generando documento...', 'info');
         const res = await API.generateDocument(docType, currentEmployeeDetail.id, notes);
+    if (renderGeneration !== permissionGeneration) return;
         document.getElementById('gen-doc-result-container').classList.remove('hidden');
         document.getElementById('gen-doc-result-text').value = res.markdown_content;
         showToast('Documento generado con éxito', 'success');
@@ -827,8 +853,12 @@ function copyGeneratedDocText() {
 // ----------------- CREAR / EDITAR EMPLEADO -----------------
 
 function openEmployeeModal(editData = null) {
+    if (!canEditSector(editData?.sector)) return;
+    populateBaseSelect('emp-base', editData?.base_operativa || '');
+    document.querySelectorAll('#emp-sector option').forEach(option => option.disabled = !canEditSector(option.value));
     const form = document.getElementById('employee-form');
     form.reset();
+    document.getElementById('emp-sector').value = editData?.sector || Array.from(document.querySelectorAll('#emp-sector option')).find(o => !o.disabled)?.value || '';
 
     const titleEl = document.getElementById('employee-form-title');
     const idInput = document.getElementById('emp-id');
@@ -837,7 +867,7 @@ function openEmployeeModal(editData = null) {
         titleEl.textContent = 'Editar Datos de Personal';
         idInput.value = editData.id;
 
-        document.getElementById('emp-base').value = editData.base_operativa || 'Base Operativa 1';
+        document.getElementById('emp-base').value = editData.base_operativa || '';
         document.getElementById('emp-sector').value = editData.sector || 'Choferes';
         document.getElementById('emp-status').value = editData.status || 'Activo';
 
@@ -916,7 +946,7 @@ function syncEmployeeActivityDetail(employee) {
 }
 
 async function changeCurrentEmployeeStatus() {
-    if (!currentEmployeeDetail) return;
+    if (!currentEmployeeDetail || !canEditSector(currentEmployeeDetail.sector)) return;
     const select = document.getElementById('detail-status-select');
     const employee = currentEmployeeDetail;
     const previous = employee.status;
@@ -943,7 +973,7 @@ async function changeCurrentEmployeeStatus() {
 }
 
 function currentEmployeeCanReceiveNovelties() {
-    if (!currentEmployeeDetail) return false;
+    if (!currentEmployeeDetail || !canEditSector(currentEmployeeDetail.sector)) return false;
     if (currentEmployeeDetail.status === 'Activo') return true;
     showToast('El agente está INACTIVO. Solo se puede consultar su historial.', 'info');
     return false;
@@ -1024,7 +1054,7 @@ async function saveEmployeeForm(event) {
     }
 }
 
-async function deleteEmployeeConfirm(id, fullName) {
+async function deleteEmployeeConfirm(id, fullName = 'este agente') {
     if (!confirm(`¿Estás seguro de ELIMINAR definitivamente el legajo de "${fullName}" y todos sus documentos asociados? Esta acción no se puede deshacer.`)) {
         return;
     }
@@ -1041,6 +1071,7 @@ async function deleteEmployeeConfirm(id, fullName) {
 // ----------------- LICENCIAS / AUSENCIAS -----------------
 
 async function loadLicenses() {
+    const renderGeneration = permissionGeneration;
     const type = document.getElementById('license-filter-type').value;
     const status = document.getElementById('license-filter-status').value;
     const activeToday = document.getElementById('license-filter-active-today').checked;
@@ -1061,7 +1092,7 @@ async function loadLicenses() {
         }
 
         const user = API.getUser() || {};
-        const isOperator = user.role !== 'viewer';
+        const isOperator = user.role === 'admin';
 
         licenses.forEach(lic => {
             const statusClass = lic.status === 'Aprobada' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
@@ -1070,22 +1101,22 @@ async function loadLicenses() {
             tbody.innerHTML += `
                 <tr class="hover:bg-slate-50/80 transition">
                     <td class="py-3 px-4 font-semibold text-slate-800">
-                        ${lic.employee_name}
-                        <span class="block text-[11px] text-slate-400 font-mono">DNI ${lic.employee_dni || "Sin informar"}</span>
+                        ${escapeHtml(lic.employee_name)}
+                        <span class="block text-[11px] text-slate-400 font-mono">DNI ${escapeHtml(lic.employee_dni || "Sin informar")}</span>
                     </td>
-                    <td class="py-3 px-4 text-slate-700 font-medium">${licenseTypeLabel(lic.license_type)}</td>
+                    <td class="py-3 px-4 text-slate-700 font-medium">${escapeHtml(licenseTypeLabel(lic.license_type))}</td>
                     <td class="py-3 px-4 text-slate-600">${formatDate(lic.start_date)} al ${formatDate(lic.end_date)}</td>
                     <td class="py-3 px-4 font-bold text-slate-700">${lic.days_count} d</td>
-                    <td class="py-3 px-4 text-slate-600 italic max-w-xs truncate">${lic.reason || '--'}</td>
+                    <td class="py-3 px-4 text-slate-600 italic max-w-xs truncate">${escapeHtml(lic.reason || '--')}</td>
                     <td class="py-3 px-4">
                         ${lic.certificate_file ? `
-                        <a href="${lic.certificate_file}" target="_blank" class="text-blue-600 hover:underline flex items-center gap-1 font-medium">
+                        <a href="#" data-protected-url="${escapeHtml(lic.certificate_file)}" class="text-blue-600 hover:underline flex items-center gap-1 font-medium">
                             <i class="fa-solid fa-paperclip"></i> Ver
                         </a>
                         ` : '<span class="text-slate-400 text-[11px]">No adjunto</span>'}
                     </td>
                     <td class="py-3 px-4">
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusClass}">${lic.status}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusClass}">${escapeHtml(lic.status)}</span>
                     </td>
                     <td class="py-3 px-4 text-center">
                         ${isOperator ? `
@@ -1103,11 +1134,13 @@ async function loadLicenses() {
 }
 
 async function populateEmployeeSelect(selectId, selectedId = null) {
+    const renderGeneration = permissionGeneration;
     const select = document.getElementById(selectId);
     select.replaceChildren(new Option('Cargando agentes...', ''));
     select.disabled = true;
     try {
-        select.employeeOptions = await API.getEmployees({ status: 'Activo' });
+        select.employeeOptions = (await API.getEmployees({ status: 'Activo' })).filter(emp => canEditSector(emp.sector));
+    if (renderGeneration !== permissionGeneration) return;
         const search = document.getElementById(`${selectId}-search`);
         if (search) search.value = '';
         filterEmployeeSelect(selectId, '', selectedId);
@@ -1173,11 +1206,23 @@ async function saveLicenseForm(event) {
         showToast('Seleccioná un agente para registrar la licencia.', 'info');
         return;
     }
+    const startDate = document.getElementById('lic-start-date').value;
+    const daysCount = Number(document.getElementById('lic-days-count').value);
+    const endDate = new Date(`${startDate}T00:00:00Z`);
+    if (!startDate || !Number.isSafeInteger(daysCount) || daysCount < 1 || !Number.isFinite(endDate.getTime())) {
+        showToast('Ingresá una fecha de inicio y una cantidad entera de días mayor que cero.', 'error');
+        return;
+    }
+    endDate.setUTCDate(endDate.getUTCDate() + daysCount - 1);
+    if (!Number.isFinite(endDate.getTime()) || endDate.getUTCFullYear() > 9999) {
+        showToast('La cantidad de días supera el rango de fechas permitido.', 'error');
+        return;
+    }
     const formData = new FormData();
     formData.append('employee_id', employeeId);
     formData.append('license_type', document.getElementById('lic-type').value);
-    formData.append('start_date', document.getElementById('lic-start-date').value);
-    formData.append('end_date', document.getElementById('lic-end-date').value);
+    formData.append('start_date', startDate);
+    formData.append('end_date', endDate.toISOString().slice(0, 10));
     formData.append('reason', document.getElementById('lic-reason').value.trim());
 
     const certFile = document.getElementById('lic-certificate-file').files[0];
@@ -1211,260 +1256,122 @@ async function deleteLicenseConfirm(id) {
 
 // ----------------- HORAS EXTRAS -----------------
 
+let activityLoadSequence = 0;
 async function loadOvertime() {
-    const period = document.getElementById('overtime-period-selector').value;
-
+    const sequence = ++activityLoadSequence;
+    const generation = permissionGeneration;
+    const periodInput = document.getElementById('overtime-period-selector');
+    const period = periodInput.value || new Date().toISOString().slice(0,7);
+    periodInput.value = period;
+    const filter = document.getElementById('activity-type-filter').value;
     try {
-        const [overtimes, summary] = await Promise.all([
-            API.getOvertimes({ period }),
-            API.getOvertimeSummary(period)
-        ]);
-
+        const [extras, events, summary] = await Promise.all([API.getOvertimes({period}), API.getEvents({period}), API.getOvertimeSummary(period)]);
+        if (generation !== permissionGeneration || sequence !== activityLoadSequence) return;
         document.getElementById('ot-sum-total').textContent = `${summary.total_period_hours} hs`;
-
+        const entries = [...extras.map(row => ({...row, kind:'overtime'})), ...events.map(row => ({...row, kind:'event'}))]
+            .filter(row => filter === 'all' || row.kind === filter)
+            .sort((a,b) => b.date.localeCompare(a.date) || b.id-a.id || a.kind.localeCompare(b.kind));
         const tbody = document.getElementById('overtime-table-body');
-        tbody.innerHTML = '';
-
-        if (overtimes.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400 text-xs">No hay registros de horas extras para el período seleccionado</td></tr>';
-            return;
-        }
-
-        const user = API.getUser() || {};
-        const isOperator = user.role !== 'viewer';
-
-        overtimes.forEach(ot => {
-            const statusClass = ot.status === 'Liquidada' ? 'bg-purple-50 text-purple-700 border-purple-200' :
-                (ot.status === 'Aprobada' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200');
-
-            tbody.innerHTML += `
-                <tr class="hover:bg-slate-50/80 transition">
-                    <td class="py-3 px-4 font-mono">${formatDate(ot.date)}</td>
-                    <td class="py-3 px-4 font-bold text-slate-800">
-                        ${ot.employee_name}
-                        <span class="block text-[11px] text-slate-400 font-normal">(DNI ${ot.employee_dni || "Sin informar"})</span>
-                    </td>
-                    <td class="py-3 px-4 text-slate-600">${ot.employee_department}</td>
-                    <td class="py-3 px-4 text-center font-extrabold text-blue-700">${ot.total_hours} hs</td>
-                    <td class="py-3 px-4 text-slate-600 italic max-w-xs truncate">${ot.reason || '--'}</td>
-                    <td class="py-3 px-4 text-center">
-                        ${isOperator ? `
-                        <button onclick="deleteOvertimeConfirm(${ot.id})" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded transition" title="Eliminar">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                        ` : '--'}
-                    </td>
-                </tr>
-            `;
-        });
-    } catch (e) {
-        showToast('Error cargando horas extras', 'error');
-    }
+        tbody.replaceChildren();
+        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">No hay registros para el período y tipo seleccionados.</td></tr>'; return; }
+        const admin = API.getUser()?.role === 'admin';
+        tbody.innerHTML = entries.map(row => {
+            const event = row.kind === 'event';
+            const sector = row.employee_sector || row.employee_department || '';
+            const base = row.employee_base_operativa || '';
+            const detail = event ? `<strong class="block text-slate-700">${escapeHtml(row.title)}</strong>${escapeHtml(row.description || '')}` : escapeHtml(row.reason || '—');
+            const attachment = event && row.attachment_path ? `<a href="#" data-protected-url="${escapeHtml(row.attachment_path)}" class="block text-blue-600 underline mt-1">Ver archivo</a>` : '';
+            return `<tr class="hover:bg-slate-50/80" data-activity-kind="${row.kind}" data-employee-id="${Number(row.employee_id)}">
+                <td class="py-3 px-4 whitespace-nowrap">${formatDate(row.date)}</td>
+                <td class="py-3 px-4"><span class="px-2 py-1 rounded-lg text-[11px] font-semibold ${event ? 'bg-violet-50 text-violet-700' : 'bg-blue-50 text-blue-700'}">${event ? 'Evento' : 'Horas extras'}</span></td>
+                <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(row.employee_name)}<span class="block text-[11px] text-slate-400 font-normal">DNI ${escapeHtml(row.employee_dni || 'Sin informar')}</span></td>
+                <td class="py-3 px-4">${escapeHtml(sector)}<span class="block text-[11px] text-slate-400">${escapeHtml(base)}</span></td>
+                <td class="py-3 px-4 text-center font-bold text-blue-700 whitespace-nowrap">${event ? '—' : `${Number(row.total_hours)} hs`}</td>
+                <td class="py-3 px-4 whitespace-pre-wrap">${detail}${attachment}</td>
+                <td class="py-3 px-4 text-center">${admin ? `<button onclick="${event ? 'deleteEventConfirm' : 'deleteOvertimeConfirm'}(${Number(row.id)})" class="p-2 text-rose-500 hover:bg-rose-50 rounded" title="Eliminar ${event ? 'evento' : 'extra'}"><i class="fa-solid fa-trash-can"></i></button>` : '—'}</td>
+            </tr>`;
+        }).join('');
+    } catch(e) { showToast(e.message || 'Error cargando horas extras y eventos','error'); }
 }
 
 let otFormEmployeeId = null;
-async function openOvertimeModal(employee = null) {
+function updateActivityTypeFields() {
+    const event = document.getElementById('ot-entry-type').value === 'event';
+    document.getElementById('ot-hours-fields').classList.toggle('hidden', event);
+    document.getElementById('ot-event-fields').classList.toggle('hidden', !event);
+    document.getElementById('ot-hours').disabled = event;
+    document.getElementById('ot-hours').required = !event;
+    document.getElementById('ot-event-title').disabled = !event;
+    document.getElementById('ot-event-title').required = event;
+    document.getElementById('ot-reason-label').textContent = event ? 'Descripción / Observaciones' : 'Observaciones';
+}
+async function openOvertimeModal(employee = null, type = 'overtime') {
     document.getElementById('overtime-form').reset();
-    document.getElementById('ot-date').value = new Date().toISOString().slice(0, 10);
-    document.getElementById('overtime-form-modal').classList.remove('hidden');
+    document.getElementById('ot-entry-type').value = type;
+    updateActivityTypeFields();
+    document.getElementById('ot-date').value = new Date().toISOString().slice(0,10);
     otFormEmployeeId = employee ? employee.id : null;
     const picker = document.getElementById('ot-employee-id');
-    picker.disabled = !!employee;
-    picker.required = !employee;
+    picker.disabled = !!employee; picker.required = !employee;
     document.getElementById('ot-employee-picker').classList.toggle('hidden', !!employee);
     document.getElementById('ot-fixed-employee-box').classList.toggle('hidden', !employee);
-    document.getElementById('ot-fixed-employee').textContent = employee
-        ? `${employee.last_name}, ${employee.first_name} — DNI ${employee.document_number}` : '';
+    document.getElementById('ot-fixed-employee').textContent = employee ? `${employee.last_name}, ${employee.first_name} — DNI ${employee.document_number}` : '';
+    document.getElementById('overtime-form-modal').classList.remove('hidden');
     if (!employee) await populateEmployeeSelect('ot-employee-id');
 }
-
-function openOvertimeModalForCurrent() {
-    if (!currentEmployeeCanReceiveNovelties()) return;
-    openOvertimeModal(currentEmployeeDetail);
-}
-
-function closeOvertimeModal() {
-    otFormEmployeeId = null;
-    document.getElementById('overtime-form-modal').classList.add('hidden');
-}
-
+function openOvertimeModalForCurrent() { if (currentEmployeeCanReceiveNovelties()) return openOvertimeModal(currentEmployeeDetail); }
+function closeOvertimeModal() { otFormEmployeeId = null; document.getElementById('overtime-form-modal').classList.add('hidden'); }
 async function saveOvertimeForm(event) {
     event.preventDefault();
-    const rawHours = document.getElementById('ot-hours').value.trim();
-    const hours = Number(rawHours);
-    if (!/^\d+(?:[.]\d+)?$/.test(rawHours) || !Number.isFinite(hours) || hours <= 0) {
-        showToast('Ingresá una cantidad de horas válida, usando solo números', 'error');
-        return;
+    const employeeId = otFormEmployeeId || Number(document.getElementById('ot-employee-id').value);
+    const date = document.getElementById('ot-date').value;
+    const kind = document.getElementById('ot-entry-type').value;
+    if (!Number.isSafeInteger(employeeId) || employeeId < 1 || !date) { showToast('Seleccioná el agente y la fecha.','error'); return; }
+    let payload;
+    if (kind === 'event') {
+        const title = document.getElementById('ot-event-title').value.trim();
+        if (!title) { showToast('Ingresá el nombre del evento.','error'); return; }
+        payload = new FormData();
+        for (const [key,value] of Object.entries({employee_id:employeeId,date,event_type:'Evento',title,description:document.getElementById('ot-reason').value.trim()})) payload.append(key,value);
+    } else {
+        const raw = document.getElementById('ot-hours').value.trim(); const hours = Number(raw);
+        if (!/^\d+(?:[.]\d+)?$/.test(raw) || !Number.isFinite(hours) || hours <= 0) { showToast('Ingresá una cantidad de horas válida, usando solo números.','error'); return; }
+        payload = {employee_id:employeeId,date,hours_50:hours,hours_100:0,reason:document.getElementById('ot-reason').value.trim() || null};
     }
-
-
-    const data = {
-        employee_id: otFormEmployeeId || parseInt(document.getElementById('ot-employee-id').value),
-        date: document.getElementById('ot-date').value,
-        // Compatibility storage: generic hours occupy the first legacy bucket.
-        hours_50: hours,
-        hours_100: 0,
-        reason: document.getElementById('ot-reason').value.trim() || null,
-    };
-
+    const submit = document.querySelector('#overtime-form button[type=submit]'); submit.disabled = true;
     try {
-        await API.createOvertime(data);
-        showToast('Horas extras registradas correctamente', 'success');
+        if (kind === 'event') await API.createEvent(payload); else await API.createOvertime(payload);
+        showToast(kind === 'event' ? 'Evento registrado correctamente' : 'Horas extras registradas correctamente','success');
         closeOvertimeModal();
-        await loadOvertime();
-        await loadDashboard();
-        if (currentEmployeeDetail) {
-            await loadEmployeeOvertimesList(currentEmployeeDetail.id);
-        }
-    } catch (e) {
-        showToast(e.message || 'Error guardando horas extras', 'error');
-    }
+        document.getElementById('overtime-period-selector').value = date.slice(0,7);
+        document.getElementById('activity-type-filter').value = 'all';
+        await loadOvertime(); await loadDashboard();
+        if (currentEmployeeDetail?.id === employeeId) await Promise.all([loadEmployeeOvertimesList(employeeId),loadEmployeeEventsList(employeeId)]);
+    } catch(e) { showToast(e.message || 'No se pudo guardar el registro.','error'); }
+    finally { submit.disabled = false; }
 }
-
 async function deleteOvertimeConfirm(id) {
     if (!confirm('¿Eliminar este registro de horas extras?')) return;
-    try {
-        await API.deleteOvertime(id);
-        showToast('Registro eliminado', 'info');
-        await loadOvertime();
-        await loadDashboard();
-    } catch (e) {
-        showToast('Error al eliminar', 'error');
-    }
+    try { await API.deleteOvertime(id); await loadOvertime(); await loadDashboard(); if (currentEmployeeDetail) await loadEmployeeOvertimesList(currentEmployeeDetail.id); showToast('Registro eliminado','success'); }
+    catch(e) { showToast(e.message || 'No se pudo eliminar.','error'); }
 }
-
-// ----------------- EVENTOS & EPP -----------------
-
-async function loadEvents() {
-    const type = document.getElementById('event-type-filter').value;
-
-    try {
-        const events = await API.getEvents({ event_type: type });
-        const container = document.getElementById('events-list-container');
-        container.innerHTML = '';
-
-        if (events.length === 0) {
-            container.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">No hay eventos registrados</div>';
-            return;
-        }
-
-        const user = API.getUser() || {};
-        const isOperator = user.role !== 'viewer';
-
-        events.forEach(ev => {
-            const eventIcons = {
-                'Entrega de EPP / Indumentaria': 'fa-vest text-amber-600 bg-amber-50',
-                'Sanción / Apercibimiento': 'fa-triangle-exclamation text-rose-600 bg-rose-50',
-                'Felicitación / Reconocimiento': 'fa-award text-emerald-600 bg-emerald-50',
-                'Capacitación': 'fa-graduation-cap text-blue-600 bg-blue-50',
-                'Accidente ART': 'fa-user-injured text-red-600 bg-red-50',
-                'Evaluación de Desempeño': 'fa-chart-line text-indigo-600 bg-indigo-50',
-            };
-            const iconClass = eventIcons[ev.event_type] || 'fa-clipboard-list text-slate-600 bg-slate-100';
-
-            container.innerHTML += `
-                <div class="p-4 hover:bg-slate-50/70 transition flex items-start justify-between text-xs gap-4">
-                    <div class="flex items-start gap-3">
-                        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-base ${iconClass} shrink-0">
-                            <i class="fa-solid ${iconClass.split(' ')[0]}"></i>
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <h4 class="font-bold text-slate-800 text-sm">${ev.title}</h4>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${ev.event_type}</span>
-                            </div>
-                            <p class="text-[11px] text-blue-700 font-semibold mt-0.5">${ev.employee_name} <span class="text-slate-400 font-normal">(DNI ${ev.employee_dni || "Sin informar"})</span></p>
-                            ${ev.description ? `<p class="text-slate-600 mt-1 max-w-2xl">${ev.description}</p>` : ''}
-                            <div class="flex items-center gap-4 text-[11px] text-slate-400 mt-2">
-                                <span><i class="fa-regular fa-calendar mr-1"></i> ${formatDate(ev.date)}</span>
-                                <span><i class="fa-solid fa-user-pen mr-1"></i> Registrado por: ${ev.registered_by || 'RRHH'}</span>
-                                ${ev.attachment_path ? `
-                                <a href="${ev.attachment_path}" target="_blank" class="text-blue-600 hover:underline font-bold flex items-center gap-1">
-                                    <i class="fa-solid fa-paperclip"></i> Acta / Archivo
-                                </a>
-                                ` : ''}
-                            </div>
-                        </div>
-                    </div>
-                    ${isOperator ? `
-                    <button onclick="deleteEventConfirm(${ev.id})" class="p-1.5 text-slate-400 hover:text-rose-500 rounded transition" title="Eliminar Evento">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                    ` : ''}
-                </div>
-            `;
-        });
-    } catch (e) {
-        showToast('Error cargando eventos', 'error');
-    }
-}
-
-let evFormEmployeeId = null;
-async function openEventModal(employee = null) {
-    document.getElementById('event-form').reset();
-    document.getElementById('ev-date').value = new Date().toISOString().slice(0, 10);
-    document.getElementById('event-form-modal').classList.remove('hidden');
-    evFormEmployeeId = employee ? employee.id : null;
-    const picker = document.getElementById('ev-employee-id');
-    picker.disabled = !!employee;
-    picker.required = !employee;
-    document.getElementById('ev-employee-picker').classList.toggle('hidden', !!employee);
-    document.getElementById('ev-fixed-employee-box').classList.toggle('hidden', !employee);
-    document.getElementById('ev-fixed-employee').textContent = employee
-        ? `${employee.last_name}, ${employee.first_name} — DNI ${employee.document_number}` : '';
-    if (!employee) await populateEmployeeSelect('ev-employee-id');
-}
-
-function openEventModalForCurrent() {
-    if (!currentEmployeeCanReceiveNovelties()) return;
-    openEventModal(currentEmployeeDetail);
-}
-
-function closeEventModal() {
-    evFormEmployeeId = null;
-    document.getElementById('event-form-modal').classList.add('hidden');
-}
-
-async function saveEventForm(event) {
-    event.preventDefault();
-
-    const formData = new FormData();
-    formData.append('employee_id', evFormEmployeeId || document.getElementById('ev-employee-id').value);
-    formData.append('event_type', 'Evento');
-    formData.append('title', document.getElementById('ev-title').value.trim());
-    formData.append('date', document.getElementById('ev-date').value);
-    formData.append('description', document.getElementById('ev-desc').value.trim());
-
-
-    try {
-        await API.createEvent(formData);
-        showToast('Evento registrado exitosamente', 'success');
-        closeEventModal();
-        await loadEvents();
-        if (currentEmployeeDetail) {
-            await loadEmployeeEventsList(currentEmployeeDetail.id);
-        }
-    } catch (e) {
-        showToast(e.message || 'Error guardando evento', 'error');
-    }
-}
-
+function openEventModal(employee = null) { return openOvertimeModal(employee,'event'); }
+function openEventModalForCurrent() { if (currentEmployeeCanReceiveNovelties()) return openEventModal(currentEmployeeDetail); }
+function closeEventModal() { closeOvertimeModal(); }
+function loadEvents() { return loadOvertime(); }
 async function deleteEventConfirm(id) {
-    if (!confirm('¿Deseas eliminar este registro de evento?')) return;
-    try {
-        await API.deleteEvent(id);
-        showToast('Evento eliminado', 'info');
-        await loadEvents();
-    } catch (e) {
-        showToast('Error al eliminar', 'error');
-    }
+    if (!confirm('¿Eliminar este evento?')) return;
+    try { await API.deleteEvent(id); await loadOvertime(); if (currentEmployeeDetail) await loadEmployeeEventsList(currentEmployeeDetail.id); showToast('Evento eliminado','success'); }
+    catch(e) { showToast(e.message || 'No se pudo eliminar.','error'); }
 }
 
 // ----------------- REPORTES & EXCEL -----------------
 
 async function loadReportsView() {
+    const renderGeneration = permissionGeneration;
     try {
         const expiring = await API.getExpiringDocs(60);
+    if (renderGeneration !== permissionGeneration) return;
         const container = document.getElementById('reports-expiring-docs-list');
         container.innerHTML = '';
 
@@ -1480,12 +1387,12 @@ async function loadReportsView() {
             container.innerHTML += `
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
                     <div>
-                        <span class="font-bold text-slate-800">${doc.title}</span>
-                        <p class="text-[11px] text-slate-500">${doc.employee_name} (DNI ${doc.employee_dni || "Sin informar"}) • Categoría: ${doc.category}</p>
+                        <span class="font-bold text-slate-800">${escapeHtml(doc.title)}</span>
+                        <p class="text-[11px] text-slate-500">${escapeHtml(doc.employee_name)} (DNI ${escapeHtml(doc.employee_dni || "Sin informar")}) • Categoría: ${escapeHtml(doc.category)}</p>
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="px-2.5 py-0.5 rounded text-[11px] font-bold border ${badgeClass}">${badgeText}</span>
-                        <a href="${doc.file_path}" target="_blank" class="p-1 text-blue-600 hover:text-blue-800" title="Ver archivo"><i class="fa-solid fa-eye"></i></a>
+                        <a href="#" data-protected-url="${escapeHtml(doc.file_path)}" class="p-1 text-blue-600 hover:text-blue-800" title="Ver archivo"><i class="fa-solid fa-eye"></i></a>
                     </div>
                 </div>
             `;
@@ -1502,6 +1409,11 @@ function exportEmployeesExcel() {
 function exportOvertimeExcel() {
     const period = document.getElementById('overtime-period-selector')?.value || '';
     downloadProtectedUrl(`/api/reports/excel/overtime?period=${period}`, `horas_extras_${period}.xlsx`);
+}
+
+function exportEventsExcel() {
+    const period = document.getElementById('overtime-period-selector')?.value || new Date().toISOString().slice(0,7);
+    downloadProtectedUrl(`/api/reports/excel/events?period=${encodeURIComponent(period)}`, `eventos_${period}.xlsx`);
 }
 
 function exportLicensesExcel() {
@@ -1535,13 +1447,15 @@ function toggleGeminiModal() {
 }
 
 async function checkGeminiStatus() {
+    const renderGeneration = permissionGeneration;
     try {
         const status = await API.getAiStatus();
+    if (renderGeneration !== permissionGeneration) return;
         const badge = document.getElementById('gemini-key-status-badge');
         if (badge) {
             if (status.configured) {
                 badge.className = 'p-3 bg-purple-50 border border-purple-200 text-purple-900 rounded-xl flex items-center gap-2';
-                badge.innerHTML = `<i class="fa-solid fa-circle-check text-purple-600 text-base"></i> Gemini AI activo (${status.model}). Clave configurada: <code>${status.masked_key}</code>`;
+                badge.innerHTML = `<i class="fa-solid fa-circle-check text-purple-600 text-base"></i> Gemini AI activo (${escapeHtml(status.model)}). Clave configurada: <code>${escapeHtml(status.masked_key)}</code>`;
             } else {
                 badge.className = 'p-3 bg-slate-100 border border-slate-200 text-slate-600 rounded-xl flex items-center gap-2';
                 badge.innerHTML = `<i class="fa-solid fa-circle-info text-slate-400 text-base"></i> Sin clave configurada. Ingresa tu API Key para activar el asistente de inmediato.`;
@@ -1559,7 +1473,7 @@ async function saveGeminiConfig() {
         return;
     }
     try {
-        await API.saveAiConfig(key, 'gemini-1.5-flash');
+        await API.saveAiConfig(key, 'gemini-3.5-flash-lite');
         showToast('Clave de Gemini guardada exitosamente', 'success');
         document.getElementById('setting-gemini-key').value = '';
         await checkGeminiStatus();
@@ -1583,13 +1497,15 @@ async function handleGeminiSubmit(event) {
 }
 
 async function executeGeminiQuery(prompt) {
+    const renderGeneration = permissionGeneration;
+    try { if (await refreshCurrentPermissions()) { await reloadCurrentView(); return; } } catch(e) { showToast(e.message, 'error'); return; }
     const container = document.getElementById('gemini-messages-container');
 
     // Append user message
     container.innerHTML += `
         <div class="flex items-start justify-end gap-2.5">
             <div class="bg-purple-600 text-white rounded-2xl p-3 max-w-[85%] leading-relaxed">
-                ${prompt}
+                ${escapeHtml(prompt)}
             </div>
             <div class="w-7 h-7 rounded-lg bg-slate-800 text-white flex items-center justify-center shrink-0 text-xs">
                 <i class="fa-solid fa-user"></i>
@@ -1613,13 +1529,14 @@ async function executeGeminiQuery(prompt) {
 
     try {
         const res = await API.chatWithAi(prompt, geminiChatHistory);
+    if (renderGeneration !== permissionGeneration) return;
         document.getElementById(loadingId)?.remove();
 
         geminiChatHistory.push({ role: 'user', content: prompt });
         geminiChatHistory.push({ role: 'model', content: res.response });
 
         // Simple markdown formatter
-        let formatted = res.response
+        let formatted = escapeHtml(res.response)
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*(.*?)\*/g, '<em>$1</em>')
             .replace(/\n\n/g, '<br><br>')
@@ -1643,7 +1560,7 @@ async function executeGeminiQuery(prompt) {
                     <i class="fa-solid fa-circle-exclamation"></i>
                 </div>
                 <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-rose-700 max-w-[85%]">
-                    ${e.message || 'Error al comunicarse con Gemini'}
+                    ${escapeHtml(e.message || 'Error al comunicarse con Gemini')}
                 </div>
             </div>
         `;
@@ -1654,8 +1571,10 @@ async function executeGeminiQuery(prompt) {
 // ----------------- CONFIGURACIÓN, DRIVE & BACKUPS -----------------
 
 async function checkDriveHeaderStatus() {
+    const renderGeneration = permissionGeneration;
     try {
         const config = await API.getBackupConfig();
+    if (renderGeneration !== permissionGeneration) return;
         const driveHeaderPill = document.getElementById('drive-header-pill');
         const driveStatusText = document.getElementById('drive-status-text');
 
@@ -1675,14 +1594,20 @@ async function checkDriveHeaderStatus() {
 }
 
 async function loadSettingsView() {
+    const renderGeneration = permissionGeneration;
+    await renderConfiguration();
+    if (renderGeneration !== permissionGeneration) return;
+    if (API.getUser()?.role !== 'admin') return;
     try {
         const config = await API.getBackupConfig();
+    if (renderGeneration !== permissionGeneration) return;
         document.getElementById('setting-drive-path').value = config.custom_drive_path || '';
+        renderAutomaticBackupStatus(config.automatic);
 
         const badge = document.getElementById('drive-path-status-badge');
         if (config.custom_drive_path && config.custom_drive_valid) {
             badge.className = 'p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2';
-            badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i> Carpeta activa. Cada backup se enviará a tu Google Drive.`;
+            badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i> Las copias se guardan en esta carpeta. Google Drive para PC se encarga de subirlas cuando tenga conexión.`;
         } else if (config.custom_drive_path && !config.custom_drive_valid) {
             badge.className = 'p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs flex items-center gap-2';
             badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 text-base"></i> La ruta no se encuentra disponible actualmente en esta máquina.`;
@@ -1692,8 +1617,11 @@ async function loadSettingsView() {
         }
 
         await checkGeminiStatus();
+    if (renderGeneration !== permissionGeneration) return;
         await loadBackupsList();
+    if (renderGeneration !== permissionGeneration) return;
         await loadUsersAdminList();
+    if (renderGeneration !== permissionGeneration) return;
     } catch (e) {
         showToast('Error cargando configuración', 'error');
     }
@@ -1722,31 +1650,30 @@ async function triggerFullBackup() {
         const res = await API.createBackup();
         let msg = `¡Copia de seguridad generada! (${res.size_mb} MB)`;
         if (res.copied_to_drive) {
-            msg += ' y sincronizada en Google Drive.';
+            msg += ' y copiada a la carpeta de Google Drive.';
         }
         showToast(msg, 'success');
         await loadBackupsList();
         await checkDriveHeaderStatus();
+        await refreshAutomaticBackupInfo();
     } catch (e) {
         showToast(e.message || 'Error creando copia', 'error');
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-shield-cat"></i> <span>Crear Backup Ahora</span>';
+            btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> <span>Crear copia adicional</span>';
         }
     }
 }
 
-async function triggerQuickBackup() {
-    await triggerFullBackup();
-}
-
 async function loadBackupsList() {
+    const renderGeneration = permissionGeneration;
     const container = document.getElementById('backups-history-list');
     container.innerHTML = '<p class="text-xs text-slate-400 py-3">Cargando copias...</p>';
 
     try {
         const list = await API.getBackupsList();
+    if (renderGeneration !== permissionGeneration) return;
         container.innerHTML = '';
 
         if (list.length === 0) {
@@ -1764,13 +1691,13 @@ async function loadBackupsList() {
                     <div class="flex items-center gap-3">
                         <i class="fa-solid fa-file-zipper text-blue-600 text-base"></i>
                         <div>
-                            <p class="font-bold text-slate-800">${b.filename}</p>
-                            <p class="text-[11px] text-slate-400">${b.created_at} • ${b.size_mb} MB</p>
+                            <p class="font-bold text-slate-800">${escapeHtml(b.filename)}</p>
+                            <p class="text-[11px] text-slate-400">${escapeHtml(b.created_at)} • ${b.size_mb} MB</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
                         ${locBadge}
-                        <a href="/api/backup/download/${b.filename}" class="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded text-xs font-semibold transition" title="Descargar ZIP">
+                        <a href="#" data-protected-url="/api/backup/download/${encodeURIComponent(b.filename)}" data-download="${escapeHtml(b.filename)}" class="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded text-xs font-semibold transition" title="Descargar ZIP">
                             <i class="fa-solid fa-download"></i>
                         </a>
                     </div>
@@ -1783,86 +1710,6 @@ async function loadBackupsList() {
 }
 
 // ----------------- USUARIOS Y ROLES DE SECTORES -----------------
-
-async function loadUsersAdminList() {
-    const container = document.getElementById('users-admin-list');
-    const user = API.getUser() || {};
-
-    if (user.role !== 'admin') {
-        container.innerHTML = '<p class="text-xs text-slate-400 italic">Solo administradores pueden gestionar usuarios.</p>';
-        return;
-    }
-
-    try {
-        const users = await API.getUsers();
-        container.innerHTML = '';
-
-        users.forEach(u => {
-            const roleBadges = {
-                admin: 'bg-purple-100 text-purple-800',
-                rrhh: 'bg-blue-100 text-blue-800',
-                choferes: 'bg-amber-100 text-amber-800',
-                medicos: 'bg-emerald-100 text-emerald-800',
-                enfermeros: 'bg-cyan-100 text-cyan-800',
-                radioperadores: 'bg-indigo-100 text-indigo-800',
-                administracion: 'bg-slate-100 text-slate-800',
-                viewer: 'bg-slate-100 text-slate-600',
-            };
-            const roleBadge = roleBadges[u.role] || 'bg-slate-100 text-slate-700';
-
-            container.innerHTML += `
-                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
-                    <div>
-                        <p class="font-bold text-slate-800">${u.full_name} <span class="text-slate-400 font-normal">(@${u.username})</span></p>
-                        <div class="flex items-center gap-2 mt-0.5">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${roleBadge}">${u.role}</span>
-                            <span class="text-[10px] text-slate-400">${u.base_operativa || 'Todas'}</span>
-                        </div>
-                    </div>
-                    ${u.id !== user.id ? `
-                    <button onclick="deleteUserConfirm(${u.id}, '${u.username}')" class="text-slate-400 hover:text-rose-500 p-1" title="Eliminar">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                    ` : '<span class="text-[10px] text-slate-400">(Tú)</span>'}
-                </div>
-            `;
-        });
-    } catch (e) {
-        container.innerHTML = '<p class="text-xs text-rose-500">Error al cargar usuarios.</p>';
-    }
-}
-
-function openUserModal() {
-    document.getElementById('user-form').reset();
-    document.getElementById('user-form-modal').classList.remove('hidden');
-}
-
-function closeUserModal() {
-    document.getElementById('user-form-modal').classList.add('hidden');
-}
-
-async function saveUserForm(event) {
-    event.preventDefault();
-
-    const data = {
-        full_name: document.getElementById('usr-fullname').value.trim(),
-        username: document.getElementById('usr-username').value.trim(),
-        password: document.getElementById('usr-password').value,
-        role: document.getElementById('usr-role').value,
-        sector: document.getElementById('usr-role').value.toUpperCase(),
-        base_operativa: document.getElementById('usr-base').value,
-        is_active: true,
-    };
-
-    try {
-        await API.createUser(data);
-        showToast('Usuario creado con éxito', 'success');
-        closeUserModal();
-        await loadUsersAdminList();
-    } catch (e) {
-        showToast(e.message || 'Error al crear usuario', 'error');
-    }
-}
 
 async function deleteUserConfirm(userId, username) {
     if (!confirm(`¿Eliminar al usuario @${username}?`)) return;
@@ -1904,4 +1751,5 @@ function formatDate(dateStr) {
         return dateStr;
     }
 }
+
 

@@ -1,3 +1,4 @@
+from app.permissions import scoped_query, require_sector
 import os
 import shutil
 from pathlib import Path
@@ -52,7 +53,7 @@ def list_documents(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(EmployeeDocument)
+    query = scoped_query(db, EmployeeDocument, current_user)
     if employee_id:
         query = query.filter(EmployeeDocument.employee_id == employee_id)
     if category:
@@ -70,7 +71,7 @@ def get_expiring_alerts(
     today = date.today()
     limit_date = today + timedelta(days=days)
 
-    docs = db.query(EmployeeDocument).filter(
+    docs = scoped_query(db, EmployeeDocument, current_user).filter(
         EmployeeDocument.expiry_date.isnot(None),
         EmployeeDocument.expiry_date <= limit_date,
     ).order_by(EmployeeDocument.expiry_date).all()
@@ -86,12 +87,13 @@ def upload_document(
     expiry_date_str: Optional[str] = Form(None, alias="expiry_date"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
 
+    require_sector(current_user, employee.sector, write=True)
     issue_date = None
     if issue_date_str and issue_date_str.strip():
         try:
@@ -140,8 +142,14 @@ def upload_document(
 def view_document_file(
     employee_id: int,
     filename: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    # Public preview inside web app (images/PDFs)
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    if Path(filename).name != filename or filename in (".", ".."):
+        raise HTTPException(status_code=404, detail="Archivo no encontrado")
     file_path = DOCUMENTS_DIR / str(employee_id) / filename
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Archivo no encontrado")
@@ -153,7 +161,7 @@ def download_document(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    doc = db.query(EmployeeDocument).filter(EmployeeDocument.id == document_id).first()
+    doc = scoped_query(db, EmployeeDocument, current_user).filter(EmployeeDocument.id == document_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Documento no encontrado")
 
@@ -172,9 +180,9 @@ def download_document(
 def delete_document(
     document_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "operator"])),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
-    doc = db.query(EmployeeDocument).filter(EmployeeDocument.id == document_id).first()
+    doc = scoped_query(db, EmployeeDocument, current_user).filter(EmployeeDocument.id == document_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Documento no encontrado")
 
@@ -190,4 +198,5 @@ def delete_document(
     db.delete(doc)
     db.commit()
     return {"message": "Documento eliminado exitosamente"}
+
 

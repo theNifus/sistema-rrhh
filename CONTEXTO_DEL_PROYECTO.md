@@ -1,6 +1,57 @@
 # Contexto del proyecto: RR. HH. SIES VI
 
-Última actualización: 19 de octubre de 2026.
+Solo el administrador puede eliminar temas completos del foro, con confirmación. Incluye sus respuestas y los retira para todas las cuentas mediante borrado lógico; los autores comunes no pueden borrar sus propios temas.
+
+## Observaciones generales estilo foro — 12/11/2026
+
+El usuario confirmó un foro general, visible y participable por todas las cuentas activas con sesión, separado de las observaciones individuales del legajo. Su menú se ubica entre Horas Extras y Reportes. Cada tema tiene título, mensaje, autor y fecha/hora automáticos; las réplicas permanecen en ese tema, en orden cronológico. Una réplica devuelve el tema a la parte superior por última actividad, conservando fechas originales.
+
+Cada cuenta tiene sus indicadores de temas/respuestas sin leer; abrirlos no cambia el estado de otras cuentas. Actualización cada 30 segundos mientras está visible, sin borrar borradores. Se preservan autores históricos al eliminar cuentas. El alcance general del foro es intencional y no amplía permisos sobre personal, licencias, archivos ni otros módulos.
+
+## Horas Extras y Eventos — decisión del 12/11/2026
+
+Se unifican en el acceso Horas Extras, con un listado mensual y filtro TODO (predeterminado al entrar), EXTRAS o EVENTOS. Se elimina el subtítulo de porcentajes y no se muestran porcentajes en las cargas.
+
+El formulario común permite elegir Horas extras o Evento. Las extras requieren cantidad de horas; los eventos conservan nombre y descripción, sin inventarles horas. Ambos requieren fecha y agente, fijo si se abre desde su ficha. Se conservan tablas e historiales anteriores. Exportar extras y Exportar eventos generan archivos separados del período seleccionado y sectores autorizados, sin depender del filtro de visualización.
+
+## Respaldos automáticos — decisión del 12/11/2026
+
+El usuario solicita un respaldo automático cada hora y eliminar el botón Backup superior para no depender de que alguien lo haga manualmente. Se ejecuta en el servidor mientras esté funcionando, incluso sin navegador. Si la PC está apagada no genera copias; al volver comprueba vencimiento. Se conservan los 10 respaldos automáticos válidos más recientes por destino, sin borrar los manuales anteriores. Una copia adicional manual queda como opción en Configuración.
+
+La base local se respalda mediante SQLite backup API y se empaqueta junto a documentos y logo. Los ZIP completos se copian a la carpeta Drive configurada; Drive para PC debe encargarse de subirlos. Ante indisponibilidad se conserva la copia local y se reintentan las automáticas retenidas pendientes. El estado es visible en Configuración, con última/próxima copia y errores. No equivale a sincronizar la base de trabajo ni a generar copias con el servidor apagado.
+
+## Modificación de bases — último ajuste del 12/11/2026
+
+El usuario vuelve a habilitar la modificación de bases para corregir datos sin eliminarlas ni reasignar personal manualmente. Cada fila tiene Modificar y Eliminar. El enlace del nombre conserva su ficha de consulta no editable; Modificar habilita nombre, ubicación y observaciones. Al cambiar nombre se actualizan las referencias de personal y cuentas, conservando identidad e historial. Este ajuste prevalece sobre la decisión anterior de solo crear/eliminar y no habilita cambios de activación.
+
+## Ajuste vigente de apariencia y bases — 12/11/2026
+
+Reemplaza el editor de bases anterior: solo alta y eliminación, sin renombrado ni activación/desactivación en la aplicación. Agregar base abre una ventana con Nombre base, Ubicación (dirección) y Observaciones. Los nombres enlazan a esa misma ficha en modo de solo lectura. Las bases existentes conservan sus referencias e información; las nuevas incluyen los tres campos. Para no romper historial, una base con personal o usuarios asignados requiere reasignarlos antes de eliminarse. No se borraron bases como parte del cambio.
+
+Los cinco estilos se eligen mediante botones con paletas visibles, no mediante desplegable. El cambio se guarda al seleccionar y se indica el estilo activo. La apariencia global incorpora una tarjeta de logo con vista previa.
+
+## Configuración y acceso por sector — decisión vigente del 12/11/2026
+
+Por aprobación del usuario se amplía la configuración local a apariencia y usuarios por sector. Esta decisión actualiza el alcance inicial de dos perfiles; no habilita despliegue entre oficinas ni acceso remoto.
+
+- Sección Configuración conserva funciones actuales y añade cinco estilos globales (azul, verde, violeta, gris, claro), logo propio y edición de bases con nombres elegidos por la empresa.
+- Solo el administrador administra usuarios, apariencia, bases, claves y respaldos completos. Cambios de apariencia son globales.
+- Cada usuario tiene un desplegable por sector: OCULTO sin acceso, LECTURA para consultar y EDITAR para consultar, crear y modificar. Puede combinar niveles en distintos sectores; borrado solo administrador. El administrador mantiene acceso total.
+- El alcance se aplica en servidor a información de agentes y novedades, adjuntos, totales, exportaciones y Gemini. Los permisos se vuelven a consultar por solicitud y no cambian el acceso de otras cuentas.
+- Se mantienen cuentas existentes con política por rol hasta asignarles mapa explícito. Un mapa vacío impide acceder a datos. La base asignada no agrega restricciones: el alcance acordado es por sector.
+- Las bases admiten creación, renombrado y desactivación, sin borrar personal ni historial. Una base inactiva se conserva donde ya está asignada, pero no se ofrece para asignaciones nuevas.
+- La interfaz limpia vistas, archivos temporales y chat al detectar cambios de permisos, al navegar, recuperar foco o mediante control visible cada 15 segundos; el servidor aplica el control en la siguiente solicitud.
+- Los cambios están implementados localmente; no se publicaron todavía ni reemplazan los pendientes de importación y reglas de licencias.
+
+## Navegación lateral — 12/11/2026
+
+La barra lateral debe conservar la altura de la ventana al cambiar de sección y ajustarse a la resolución. El contenido central se desplaza de forma independiente. En ventanas bajas, se compacta el menú y se permite desplazamiento interno cuando sea necesario para conservar accesibles las opciones y el bloque inferior de usuario.
+
+## Registro de licencia — ajuste confirmado el 12/11/2026
+
+El formulario se titula «Registro de licencia». Para cualquier tipo de licencia se ingresa fecha de inicio y cantidad de días enteros positivos, en lugar de fecha final. El inicio cuenta como primer día; el sistema calcula internamente la fecha de finalización inclusiva. El campo Diagnóstico / Motivo se presenta como Observaciones. Este ajuste no define cupos, elegibilidad ni cambia las reglas pendientes de anual/STRESS.
+
+Última actualización: 12 de noviembre de 2026.
 
 ## Propósito y prioridad actual
 
@@ -178,3 +229,10 @@ Se agregan versiones por contenido a los archivos estáticos y se evita cachear 
 
 ### Barra superior sin selector de bases — 19/10/2026
 Se elimina el desplegable global de bases de la barra superior y su filtro en el panel y la carga de personal. Se consultan los datos permitidos por el perfil sin una selección global de base. No se alteran los datos ni los permisos del servidor.
+
+
+El nombre del título de la aplicación es configurable por el administrador en Apariencia global y común a todas las cuentas. Se retira de Configuración el bloque de portabilidad/exportación ZIP solicitado por el usuario.
+
+## Próximo cambio solicitado — tipos de licencias configurables
+
+En Configuración, achicar el cuadro Bases operativas y agregar al lado «Tipos de licencias», para administrar qué tipos existen y reflejarlos en las opciones de la pestaña Licencias. Solicitud pendiente de implementación; conservar los registros históricos al modificar el catálogo.

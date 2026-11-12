@@ -2,6 +2,14 @@
 
 Sistema desarrollado en **Python 3.12 (FastAPI)** con base de datos **SQLite local**, legajos digitales 360°, control de habilitaciones/carnets, integración de **Asistente IA Google Gemini** y sincronización con **Google Drive**.
 
+## Continuar en otra PC — versión del 12/11/2026
+
+Descargar o actualizar la rama `main`. Leer `ESTADO_DEL_PROYECTO.md` y `CONTEXTO_DEL_PROYECTO.md` antes de continuar el desarrollo. Esta versión incluye configuración visual y de bases, permisos por sector, respaldo automático cada hora, horas extras/eventos y foro general con moderación del administrador. Pendiente: catálogo configurable de tipos de licencias junto a Bases operativas.
+
+En Windows, ejecutar `instalar_en_otra_pc.bat` con Python instalado. En Linux: crear un entorno virtual, instalar `requirements.txt` y ejecutar `python -m uvicorn main:app --host 127.0.0.1 --port 8001`.
+
+GitHub distribuye el código: los datos de trabajo, archivos adjuntos, logo personalizado y claves configuradas en esta PC no se transfieren con esta actualización. Para conservarlos, trasladar una copia de seguridad completa por separado. No reemplazar una base existente sin guardar antes una copia.
+
 ---
 
 ## 🚑 Sectores y Bases Operativas Soportados
@@ -31,7 +39,7 @@ El sistema incorpora un asistente de IA nativo con acceso en tiempo real a los d
   - **Acta de Entrega de Ropa y EPP:** constancia formal de entrega de uniformes reflectivos y calzado de seguridad.
 
 > [!TIP]
-> Para activarlo, sólo necesitas colocar tu API Key gratuita de [Google AI Studio](https://aistudio.google.com/) en la sección **"Drive, IA & Exportar"**.
+> Para activarlo, sólo necesitas colocar tu API Key gratuita de [Google AI Studio](https://aistudio.google.com/) en la sección **"Configuración"**.
 
 ---
 
@@ -90,3 +98,4 @@ El servidor inicia escuchando en `0.0.0.0`, lo que permite que otras computadora
 ## ☁️ Configuración de Google Drive
 
 En la PC principal de la oficina, cada administrador o sector puede configurar su propia carpeta de Google Drive en **"Drive, IA & Exportar"** (por ejemplo: `G:\Mi unidad\Backups RRHH`). Cada vez que se genera un respaldo, se guarda localmente y se copia de inmediato a la cuenta de Google Drive configurada en esa máquina.
+

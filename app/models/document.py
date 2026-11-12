@@ -19,3 +19,4 @@ class EmployeeDocument(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     employee = relationship("Employee", back_populates="documents")
+

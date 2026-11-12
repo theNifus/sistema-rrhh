@@ -1,4 +1,7 @@
+from app.permissions import scoped_query, require_sector
 import shutil
+import re
+import calendar
 from pathlib import Path
 from typing import List, Optional
 from datetime import date, datetime
@@ -15,6 +18,18 @@ from app.security import get_current_user, require_roles
 
 router = APIRouter(prefix="/api/events", tags=["Eventos y Novedades"])
 
+def event_month_bounds(period: str):
+    """Validate an explicit calendar month and return inclusive SQL date bounds."""
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}", period):
+        raise HTTPException(status_code=422, detail="Período inválido. Usar YYYY-MM")
+    try:
+        year, month = map(int, period.split("-"))
+        start = date(year, month, 1)
+        end = date(year, month, calendar.monthrange(year, month)[1])
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Período inválido. Usar YYYY-MM")
+    return start, end
+
 def _format_event(ev: EmployeeEvent) -> dict:
     emp = ev.employee
     return {
@@ -23,6 +38,8 @@ def _format_event(ev: EmployeeEvent) -> dict:
         "employee_name": f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
         "employee_legajo": emp.legajo if emp else "",
         "employee_dni": emp.document_number if emp else "",
+        "employee_sector": emp.sector if emp else "",
+        "employee_base_operativa": emp.base_operativa if emp else "",
         "event_type": ev.event_type,
         "title": ev.title,
         "description": ev.description,
@@ -36,10 +53,14 @@ def _format_event(ev: EmployeeEvent) -> dict:
 def list_events(
     employee_id: Optional[int] = Query(None),
     event_type: Optional[str] = Query(None),
+    period: Optional[str] = Query(None, description="YYYY-MM"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(EmployeeEvent)
+    query = scoped_query(db, EmployeeEvent, current_user)
+    if period is not None:
+        start, end = event_month_bounds(period)
+        query = query.filter(EmployeeEvent.date >= start, EmployeeEvent.date <= end)
     if employee_id:
         query = query.filter(EmployeeEvent.employee_id == employee_id)
     if event_type:
@@ -57,11 +78,12 @@ def create_event(
     description: Optional[str] = Form(None),
     attachment_file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    require_sector(current_user, employee.sector, write=True)
     if employee.status != "Activo":
         raise HTTPException(status_code=400, detail="El agente está INACTIVO; no se pueden cargar nuevos eventos")
 
@@ -98,13 +120,14 @@ def create_event(
 def delete_event(
     event_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
-    event = db.query(EmployeeEvent).filter(EmployeeEvent.id == event_id).first()
+    event = scoped_query(db, EmployeeEvent, current_user).filter(EmployeeEvent.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Evento no encontrado")
 
     db.delete(event)
     db.commit()
     return {"message": "Evento eliminado exitosamente"}
+
 

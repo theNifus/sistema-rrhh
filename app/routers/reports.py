@@ -1,3 +1,4 @@
+from app.permissions import scoped_query, require_sector
 import io
 from datetime import date, datetime
 from typing import Optional
@@ -10,8 +11,10 @@ from app.database import get_db
 from app.models.employee import Employee
 from app.models.license import EmployeeLicense
 from app.models.overtime import EmployeeOvertime
+from app.models.event import EmployeeEvent
+from app.routers.events import event_month_bounds
 from app.models.user import User
-from app.security import get_current_user
+from app.security import get_current_user, require_roles
 
 router = APIRouter(prefix="/api/reports", tags=["Reportes y Exportación"])
 
@@ -50,7 +53,7 @@ def export_employees_excel(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(Employee)
+    query = scoped_query(db, Employee, current_user)
     if department:
         query = query.filter(Employee.department == department)
     if status:
@@ -112,7 +115,7 @@ def export_overtime_excel(
     current_user: User = Depends(get_current_user),
 ):
     target_period = period or date.today().strftime("%Y-%m")
-    query = db.query(EmployeeOvertime).filter(EmployeeOvertime.period == target_period)
+    query = scoped_query(db, EmployeeOvertime, current_user).filter(EmployeeOvertime.period == target_period)
     records = query.order_by(EmployeeOvertime.date).all()
 
     wb = Workbook()
@@ -151,6 +154,49 @@ def export_overtime_excel(
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
+@router.get("/excel/events")
+def export_events_excel(
+    period: Optional[str] = Query(None, description="YYYY-MM"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    target_period = period if period is not None else date.today().strftime("%Y-%m")
+    start, end = event_month_bounds(target_period)
+    records = scoped_query(db, EmployeeEvent, current_user).filter(
+        EmployeeEvent.date >= start, EmployeeEvent.date <= end
+    ).order_by(EmployeeEvent.date, EmployeeEvent.id).all()
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = f"Eventos {target_period}"
+    _style_header_row(ws, [
+        "Periodo", "Fecha", "DNI", "Legajo", "Empleado", "Sector",
+        "Base Operativa", "Tipo", "Nombre del evento", "Descripción",
+    ])
+    for record in records:
+        emp = record.employee
+        values = [
+            target_period, record.date.strftime("%d/%m/%Y"),
+            emp.document_number if emp else "", emp.legajo if emp else "",
+            f"{emp.last_name}, {emp.first_name}" if emp else "Desconocido",
+            emp.sector if emp else "", emp.base_operativa if emp else "",
+            record.event_type, record.title, record.description,
+        ]
+        ws.append([str(value) if value is not None else "" for value in values])
+        # Explicit string types preserve original text without executing formulas.
+        for cell in ws[ws.max_row]:
+            cell.data_type = "s"
+
+    _autofit_columns(ws)
+    output = io.BytesIO()
+    wb.save(output)
+    return Response(
+        content=output.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=eventos_{target_period}.xlsx"},
+    )
+
+
 @router.get("/excel/licenses")
 def export_licenses_excel(
     license_type: Optional[str] = Query(None),
@@ -158,7 +204,7 @@ def export_licenses_excel(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(EmployeeLicense)
+    query = scoped_query(db, EmployeeLicense, current_user)
     if license_type:
         query = query.filter(EmployeeLicense.license_type == license_type)
     if status:
@@ -204,4 +250,5 @@ def export_licenses_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
 

@@ -22,3 +22,4 @@ class EmployeeOvertime(Base):
     @property
     def total_hours(self) -> float:
         return (self.hours_50 or 0.0) + (self.hours_100 or 0.0)
+

@@ -32,3 +32,4 @@ class OvertimeResponse(OvertimeBase):
 
     class Config:
         from_attributes = True
+

@@ -23,12 +23,14 @@ const API = {
     },
 
     clearSession() {
+        if (typeof clearSensitiveUI === 'function') { clearSensitiveUI(); permissionFingerprint = null; }
         localStorage.removeItem(this.TOKEN_KEY);
         localStorage.removeItem(this.USER_KEY);
     },
 
     async request(endpoint, options = {}) {
         const token = this.getToken();
+        const generation = typeof permissionGeneration === 'undefined' ? 0 : permissionGeneration;
         const headers = { ...options.headers };
 
         if (token) {
@@ -42,6 +44,7 @@ const API = {
         try {
             const res = await fetch(endpoint, { ...options, headers });
 
+            if (token !== this.getToken() && endpoint !== '/api/auth/login') throw new Error('La sesión cambió. Actualizá la vista.');
             if (res.status === 401) {
                 this.clearSession();
                 if (typeof showLoginOverlay === 'function') {
@@ -61,16 +64,17 @@ const API = {
                 const message = Array.isArray(detail)
                     ? detail.map(item => `${item.loc?.slice(1).join('.') || 'Dato'}: ${item.msg}`).join('; ')
                     : detail;
-                throw new Error(message || 'Error en la solicitud');
+                const error = new Error(message || 'Error en la solicitud');
+                error.status = res.status;
+                throw error;
             }
 
             const contentType = res.headers.get('content-type') || '';
-            if (contentType.includes('application/json')) {
-                return await res.json();
-            } else if (contentType.includes('spreadsheet') || contentType.includes('zip') || contentType.includes('octet-stream')) {
-                return await res.blob();
-            }
-            return await res.text();
+            const data = contentType.includes('application/json') ? await res.json()
+                : contentType.includes('spreadsheet') || contentType.includes('zip') || contentType.includes('octet-stream') ? await res.blob() : await res.text();
+            if (endpoint !== '/api/auth/me' && endpoint !== '/api/auth/login' && endpoint !== '/api/configuration/appearance'
+                && (token !== this.getToken() || generation !== (typeof permissionGeneration === 'undefined' ? 0 : permissionGeneration))) throw new Error('Los permisos cambiaron. Actualizá la vista.');
+            return data;
         } catch (err) {
             console.error(`API Error [${endpoint}]:`, err);
             throw err;
@@ -231,6 +235,7 @@ const API = {
     // Events
     async getEvents(filters = {}) {
         const params = new URLSearchParams();
+        if (filters.period) params.append('period', filters.period);
         if (filters.employee_id) params.append('employee_id', filters.employee_id);
         if (filters.event_type) params.append('event_type', filters.event_type);
         return await this.request(`/api/events?${params.toString()}`);
@@ -292,4 +297,5 @@ const API = {
         });
     }
 };
+
 

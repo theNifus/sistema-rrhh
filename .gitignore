@@ -30,6 +30,9 @@ Desktop.ini
 # Bases de trabajo y copias previas a migración (no versionar datos personales)
 data/*.db
 data/*.db-*
+data/*.db.permissions-*.bak
 storage/documents/
+storage/branding/
 test-results/
+
 

@@ -21,3 +21,4 @@ class BackupConfig(BaseModel):
     custom_drive_path: Optional[str] = None
     auto_backup: bool = True
     company_name: Optional[str] = "Empresa"
+

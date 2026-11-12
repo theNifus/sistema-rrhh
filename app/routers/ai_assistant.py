@@ -1,9 +1,11 @@
+from app.permissions import scoped_query, require_sector
 import os
 import json
 import urllib.request
 import urllib.error
 from typing import Optional, List, Dict
 from datetime import date
+from types import SimpleNamespace
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy.orm import Session
 
@@ -13,11 +15,11 @@ from app.models.employee import Employee
 from app.models.license import EmployeeLicense
 from app.models.overtime import EmployeeOvertime
 from app.models.user import User
-from app.security import get_current_user
+from app.security import get_current_user, require_roles
 
 router = APIRouter(prefix="/api/ai", tags=["Asistente IA Gemini"])
 
-DEFAULT_GEMINI_MODEL = "gemini-1.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 def _get_api_key(db: Session) -> Optional[str]:
     # Check database setting first, then environment variable
@@ -30,12 +32,14 @@ def _get_model(db: Session) -> str:
     setting = db.query(SystemSetting).filter(SystemSetting.key == "gemini_model").first()
     return setting.value if setting and setting.value else DEFAULT_GEMINI_MODEL
 
-def _build_system_context(db: Session) -> str:
+def _build_system_context(db: Session, current_user: User = None) -> str:
+    # Internal legacy callers use the historical RRHH scope; API callers always pass their DB user.
+    current_user = current_user if current_user is not None else SimpleNamespace(role="rrhh")
     today = date.today()
-    employees = db.query(Employee).filter(Employee.status == "Activo").all()
+    employees = scoped_query(db, Employee, current_user).filter(Employee.status == "Activo").all()
     
     # Active licenses
-    active_licenses = db.query(EmployeeLicense).join(Employee).filter(
+    active_licenses = scoped_query(db, EmployeeLicense, current_user).join(Employee).filter(
         Employee.status == "Activo",
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
@@ -44,7 +48,7 @@ def _build_system_context(db: Session) -> str:
     
     # Overtime summary for current month
     current_period = today.strftime("%Y-%m")
-    overtimes = db.query(EmployeeOvertime).filter(EmployeeOvertime.period == current_period).all()
+    overtimes = scoped_query(db, EmployeeOvertime, current_user).filter(EmployeeOvertime.period == current_period).all()
     total_ot_hours = sum(o.total_hours for o in overtimes)
 
     # Breakdown by sector & base
@@ -80,7 +84,7 @@ def _build_system_context(db: Session) -> str:
 @router.get("/status")
 def get_ai_status(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
     api_key = _get_api_key(db)
     return {
@@ -95,7 +99,7 @@ def save_ai_config(
     api_key: Optional[str] = Body(None, embed=True),
     model: Optional[str] = Body(None, embed=True),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
     if api_key is not None:
         key_setting = db.query(SystemSetting).filter(SystemSetting.key == "gemini_api_key").first()
@@ -137,7 +141,7 @@ def chat_with_gemini(
         }
 
     model = _get_model(db)
-    system_context = _build_system_context(db)
+    system_context = _build_system_context(db, current_user)
 
     system_instruction = (
         "Eres el Asistente Inteligente de Recursos Humanos (RRHH) especializado en servicios de salud, "
@@ -218,7 +222,7 @@ def generate_document_template(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    emp = db.query(Employee).filter(Employee.id == employee_id).first()
+    emp = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
 
@@ -284,4 +288,5 @@ def generate_document_template(
         "title": f"{doc_type.replace('_', ' ').title()} - {emp.full_name}",
         "markdown_content": template
     }
+
 

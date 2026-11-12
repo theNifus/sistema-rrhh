@@ -9,3 +9,4 @@ def normalize_dni(value):
     if not re.fullmatch(r'[0-9]{7,8}', value) or int(value) == 0:
         raise ValueError('Ingresá un DNI de 7 u 8 dígitos, sin CUIL/CUIT')
     return value
+

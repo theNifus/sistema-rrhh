@@ -23,3 +23,4 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days session
 
 APP_TITLE = "Sistema de Gestión y Consulta de RRHH"
 APP_VERSION = "1.0.0"
+

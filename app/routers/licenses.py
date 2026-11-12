@@ -1,3 +1,4 @@
+from app.permissions import scoped_query, require_sector
 import shutil
 from pathlib import Path
 from typing import List, Optional
@@ -44,7 +45,7 @@ def list_licenses(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = db.query(EmployeeLicense)
+    query = scoped_query(db, EmployeeLicense, current_user)
     today = date.today()
 
     if employee_id:
@@ -70,7 +71,7 @@ def get_active_licenses_today(
     current_user: User = Depends(get_current_user),
 ):
     today = date.today()
-    licenses = db.query(EmployeeLicense).join(Employee).filter(
+    licenses = scoped_query(db, EmployeeLicense, current_user).join(Employee).filter(
         Employee.status == "Activo",
         EmployeeLicense.start_date <= today,
         EmployeeLicense.end_date >= today,
@@ -89,11 +90,12 @@ def create_license(
     approved_by: Optional[str] = Form(None),
     certificate_file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    employee = scoped_query(db, Employee, current_user).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Empleado no encontrado")
+    require_sector(current_user, employee.sector, write=True)
     if employee.status != "Activo":
         raise HTTPException(status_code=400, detail="El agente está INACTIVO; no se pueden cargar nuevas licencias")
 
@@ -141,12 +143,13 @@ def update_license(
     license_id: int,
     license_in: LicenseUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(get_current_user),
 ):
-    lic = db.query(EmployeeLicense).filter(EmployeeLicense.id == license_id).first()
+    lic = scoped_query(db, EmployeeLicense, current_user).filter(EmployeeLicense.id == license_id).first()
     if not lic:
         raise HTTPException(status_code=404, detail="Licencia no encontrada")
 
+    require_sector(current_user, lic.employee.sector, write=True)
     update_data = license_in.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(lic, key, value)
@@ -162,13 +165,14 @@ def update_license(
 def delete_license(
     license_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["admin", "rrhh", "operator"])),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
-    lic = db.query(EmployeeLicense).filter(EmployeeLicense.id == license_id).first()
+    lic = scoped_query(db, EmployeeLicense, current_user).filter(EmployeeLicense.id == license_id).first()
     if not lic:
         raise HTTPException(status_code=404, detail="Licencia no encontrada")
 
     db.delete(lic)
     db.commit()
     return {"message": "Licencia eliminada exitosamente"}
+
 

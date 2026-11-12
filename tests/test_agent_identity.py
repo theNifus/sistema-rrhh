@@ -111,3 +111,4 @@ def test_html_versions_static_assets_and_disables_cache(api):
     source = Path('app/static/js/app.js').read_bytes()
     version = hashlib.sha256(source).hexdigest()[:16]
     assert f'/static/js/app.js?v={version}' in response.body.decode('utf-8')
+
