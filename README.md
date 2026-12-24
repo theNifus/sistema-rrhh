@@ -82,6 +82,9 @@ El servidor inicia escuchando en `0.0.0.0`, lo que permite que otras computadora
 
 ## 👥 Usuarios y Roles Preconfigurados
 
+> [!WARNING]
+> Esta aplicación se encuentra en desarrollo. Los usuarios y contraseñas de esta sección son credenciales predeterminadas de prueba, destinadas exclusivamente a verificar el funcionamiento de los roles y permisos en un entorno de desarrollo. No son credenciales finales ni deben utilizarse en producción; deben reemplazarse por credenciales seguras antes de implementar el sistema en un entorno real.
+
 | Usuario | Contraseña | Rol / Sector | Alcance |
 | :--- | :--- | :--- | :--- |
 | **`admin`** | `admin123` | **Administrador General** | Acceso y configuración total |
